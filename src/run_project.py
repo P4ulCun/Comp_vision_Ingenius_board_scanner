@@ -15,7 +15,14 @@ if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
 from parameters import Parameters
-from utils import list_game_images, load_move_ground_truth, show_image
+from utils import (
+    list_game_images,
+    load_move_ground_truth,
+    write_move_prediction,
+    write_scoreboard_mapping,
+    show_image,
+)
+from evaluate import evaluate_predictions
 from board_extraction import (
     extract_board,
     compute_border_alignment_score,
@@ -31,6 +38,25 @@ from occupancy import (
     compute_cell_occupancy_scores,
     detect_new_piece_positions,
     draw_occupancy_debug,
+)
+from color_classifier import (
+    build_symbol_templates,
+    load_symbol_templates,
+    classify_cell_color,
+    draw_piece_classification_debug,
+)
+from scoring import (
+    create_initial_board_matrix,
+    apply_move_and_score,
+    create_player_scores,
+    update_cumulative_score,
+)
+from scoreboard_reader import (
+    extract_scoreboard,
+    detect_scoreboard_grid,
+    index_scoreboard_pool,
+    match_scoreboard_image,
+    draw_scoreboard_debug,
 )
 
 
@@ -487,16 +513,495 @@ def run_positions_check(params, splits=('train', 'fake_test')):
         print('Saved Step 1.3 & 1.4 debug outputs to:', out_root)
 
 
+def save_templates_preview(out_path, templates, counts, color_order):
+    """Save a 1x6 enlarged preview of the averaged grayscale symbol templates."""
+    fig, axes = plt.subplots(1, len(color_order), figsize=(12, 2.5))
+    for ax, col in zip(axes, color_order):
+        ax.imshow(templates[col], cmap='gray', vmin=0, vmax=255)
+        cnt = counts.get(col, 0) if counts else 0
+        title = '%s (n=%d)' % (col, cnt) if cnt else col
+        ax.set_title(title, fontsize=11, fontweight='bold')
+        ax.axis('off')
+    plt.suptitle('Averaged 45x45 Grayscale Symbol Templates (from train)', fontsize=12)
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=140)
+    plt.close(fig)
+
+
+def save_color_margin_plot(out_path, seg_records, color_order):
+    """Save a 2-panel plot: HSV margin per color and sorted fused margin across all new segments."""
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
+
+    by_col = [[r['hsv_margin'] for r in seg_records if r['pred'] == c] for c in color_order]
+    axes[0].boxplot(by_col, tick_labels=color_order, patch_artist=True)
+    axes[0].axhline(0.0, color='red', linestyle='--', linewidth=1.2)
+    axes[0].set_title('Gate 1 (HSV inRange) margin per color (n=%d new segments)' % len(seg_records))
+    axes[0].set_xlabel('Predicted color')
+    axes[0].set_ylabel('top1_ratio - top2_ratio')
+    axes[0].grid(alpha=0.25)
+
+    sorted_fm = sorted(r['fused_margin'] for r in seg_records)
+    axes[1].plot(range(1, len(sorted_fm) + 1), sorted_fm, color='#2ca02c', linewidth=2)
+    axes[1].axhline(0.0, color='red', linestyle='--', linewidth=1.2)
+    axes[1].set_title('Fused (A + T) z-score margin across all %d segments' % len(sorted_fm))
+    axes[1].set_xlabel('Segment rank (tightest -> widest)')
+    axes[1].set_ylabel('top1_fused - top2_fused')
+    axes[1].grid(alpha=0.25)
+
+    plt.tight_layout()
+    plt.savefig(out_path, dpi=140)
+    plt.close(fig)
+
+
+def render_segment_card(rec, size=240):
+    """Render a zoomed 81x81 cell patch with Gate 1, Gate 2, and fused classification details."""
+    patch_vis = cv.resize(rec['patch'], (size, size), interpolation=cv.INTER_NEAREST)
+    # Draw sampling circle (radius 28 in 81x81) to show exact HSV voting region
+    scale = size / float(rec['patch'].shape[0])
+    cv.circle(patch_vis, (size // 2, size // 2), int(round(28 * scale)), (0, 255, 0), 1, cv.LINE_AA)
+
+    footer = np.full((74, size, 3), 25, dtype=np.uint8)
+    status_col = (0, 230, 0) if rec['ok'] else (0, 0, 255)
+    line1 = '%s/%s c%d: %s (GT:%s)' % (rec['split'][:2], rec['tag'], rec['cid'], rec['pred'], rec['gt'] or '?')
+    line2 = 'A:%s(%.2f) > %s | m=%.2f' % (rec['pred_hsv'], rec['hsv_top1'], rec['hsv_top2'], rec['hsv_margin'])
+    line3 = 'T:%s(%.2f) | fm=%.2f %s' % (
+        rec['pred_shape'], rec['shape_top1'], rec['fused_margin'],
+        'OK' if rec['group_agree'] else 'DIFF!',
+    )
+    cv.putText(footer, line1, (6, 20), cv.FONT_HERSHEY_SIMPLEX, 0.48, status_col, 1, cv.LINE_AA)
+    cv.putText(footer, line2, (6, 43), cv.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv.LINE_AA)
+    cv.putText(footer, line3, (6, 65), cv.FONT_HERSHEY_SIMPLEX, 0.45, (180, 235, 255), 1, cv.LINE_AA)
+    return np.vstack([patch_vis, footer])
+
+
+def run_colors_check(params, splits=('train', 'fake_test'), rebuild_templates=False):
+    """Run Step 1.5: end-to-end Part 1 detection (positions + A+T double-gate colors)."""
+    out_root = os.path.join(params.debug_dir, 'step_1_5')
+    os.makedirs(out_root, exist_ok=True)
+
+    ref_img = cv.imread(params.empty_board_path)
+    if ref_img is None:
+        raise FileNotFoundError('Missing empty reference board: %s' % params.empty_board_path)
+    ref_warped, _, _ = extract_board(ref_img, params)
+    grid = fit_hex_grid(ref_warped, params)
+
+    tpl_files_exist = all(
+        os.path.exists(os.path.join(params.templates_dir, '%s.png' % c))
+        for c in params.color_order
+    )
+    tpl_counts = None
+    if rebuild_templates or not tpl_files_exist:
+        print('[templates] Building 6 averaged 45x45 grayscale templates from train...')
+        templates, tpl_counts = build_symbol_templates(params, grid, save=True)
+        print('[templates] Saved to %s | counts=%s' % (params.templates_dir, tpl_counts))
+    else:
+        templates = load_symbol_templates(params)
+        print('[templates] Loaded 6 templates from %s' % params.templates_dir)
+
+    if params.save_debug:
+        save_templates_preview(
+            os.path.join(out_root, 'templates_preview.png'),
+            templates, tpl_counts, params.color_order,
+        )
+
+    all_seg_records = []
+    fake_test_tiles = []
+
+    for split in splits:
+        board_dir, _, gt_dir = params.get_split_dirs(split)
+        games = list_game_images(board_dir)
+
+        total_moves = 0
+        pos_ok = 0
+        col_move_ok = 0
+        seg_ok = 0
+        seg_total = 0
+        group_agree_cnt = 0
+        exact_agree_cnt = 0
+        failed_moves = []
+
+        # Also check all occupied cells across every board as an extra stress test
+        all_occ_ok = 0
+        all_occ_total = 0
+
+        for game_id, moves in games.items():
+            occupied_prev = set()
+            gt_board_state = {}
+            for move_idx, img_path in moves:
+                tag = '%d_%02d' % (game_id, move_idx)
+                warped, _, _ = extract_board(cv.imread(img_path), params)
+                occ_scores, _ = compute_cell_occupancy_scores(warped, grid, params)
+                pred_pair, _ = detect_new_piece_positions(
+                    occ_scores, occupied_prev, grid, params, move_idx=move_idx
+                )
+
+                pred_segments = []
+                seg_infos = []
+                for cid in pred_pair:
+                    pred_col, cinfo = classify_cell_color(warped, cid, grid, templates, params)
+                    pred_segments.append((cid, pred_col))
+                    seg_infos.append((cid, pred_col, cinfo))
+
+                gt_segments = None
+                move_pos_ok = True
+                move_col_ok = True
+                if gt_dir is not None:
+                    gt_path = os.path.join(gt_dir, tag + '.txt')
+                    if os.path.exists(gt_path):
+                        gt_segments, _ = load_move_ground_truth(gt_path)
+                        gt_segments = sorted(gt_segments, key=lambda x: x[0])
+                        for gp, gc in gt_segments:
+                            gt_board_state[gp] = gc
+                        move_pos_ok = ([p for p, _ in pred_segments] == [p for p, _ in gt_segments])
+                        move_col_ok = ([c for _, c in pred_segments] == [c for _, c in gt_segments])
+
+                total_moves += 1
+                pos_ok += int(move_pos_ok)
+                col_move_ok += int(move_col_ok)
+                if not (move_pos_ok and move_col_ok):
+                    failed_moves.append((tag, pred_segments, gt_segments))
+
+                gt_map = dict(gt_segments) if gt_segments is not None else {}
+                for cid, pred_col, cinfo in seg_infos:
+                    gt_col = gt_map.get(cid)
+                    is_seg_ok = (gt_col is None) or (pred_col == gt_col)
+                    seg_total += 1
+                    seg_ok += int(is_seg_ok)
+                    group_agree_cnt += int(cinfo['gates_group_agree'])
+                    exact_agree_cnt += int(cinfo['gates_exact_agree'])
+
+                    all_seg_records.append({
+                        'split': split,
+                        'tag': tag,
+                        'cid': cid,
+                        'pred': pred_col,
+                        'gt': gt_col,
+                        'ok': is_seg_ok,
+                        'pred_hsv': cinfo['pred_hsv'],
+                        'pred_shape': cinfo['pred_shape'],
+                        'hsv_top1': cinfo['hsv_top1'],
+                        'hsv_top2': cinfo['hsv_top2_label'],
+                        'hsv_margin': cinfo['hsv_margin'],
+                        'shape_top1': cinfo['shape_top1'],
+                        'fused_margin': cinfo['fused_margin'],
+                        'fused_top2': cinfo['fused_top2_label'],
+                        'group_agree': cinfo['gates_group_agree'],
+                        'patch': cinfo['patch'],
+                    })
+
+                # Extra check on every occupied cell on this board against GT state
+                for occ_cid, occ_gt_col in gt_board_state.items():
+                    occ_pred, _ = classify_cell_color(warped, occ_cid, grid, templates, params)
+                    all_occ_total += 1
+                    all_occ_ok += int(occ_pred == occ_gt_col)
+
+                if split == 'fake_test' and params.save_debug:
+                    ov = draw_piece_classification_debug(
+                        warped, grid, occupied_prev, pred_segments, gt_segments=gt_segments
+                    )
+                    lbl = 'm%02d %d:%s %d:%s' % (
+                        move_idx,
+                        pred_segments[0][0], pred_segments[0][1],
+                        pred_segments[1][0], pred_segments[1][1],
+                    )
+                    fake_test_tiles.append((lbl, ov))
+
+                occupied_prev = set(occupied_prev) | set(pred_pair)
+
+        split_segs = [r for r in all_seg_records if r['split'] == split]
+        min_hm = min(r['hsv_margin'] for r in split_segs)
+        min_ht1 = min(r['hsv_top1'] for r in split_segs)
+        min_fm = min(r['fused_margin'] for r in split_segs)
+        med_fm = float(np.median([r['fused_margin'] for r in split_segs]))
+        print(
+            '[%s] Moves pos=%d/%d (%.1f%%) col=%d/%d (%.1f%%) | New segs=%d/%d | All occ cells=%d/%d (%.2f%%)'
+            % (
+                split, pos_ok, total_moves, 100.0 * pos_ok / max(1, total_moves),
+                col_move_ok, total_moves, 100.0 * col_move_ok / max(1, total_moves),
+                seg_ok, seg_total, all_occ_ok, all_occ_total,
+                100.0 * all_occ_ok / max(1, all_occ_total),
+            )
+        )
+        print(
+            '[%s] Margins: hsv_top1_min=%.3f | hsv_margin_min=%.3f | fused_margin min=%.2f med=%.2f '
+            '| gate_group_agree=%d/%d (%.1f%%)'
+            % (
+                split, min_ht1, min_hm, min_fm, med_fm,
+                group_agree_cnt, seg_total, 100.0 * group_agree_cnt / max(1, seg_total),
+            )
+        )
+        if failed_moves:
+            print('  FAILED MOVES:', failed_moves)
+
+    # Tightest 6 newly placed segments overall
+    all_seg_records.sort(key=lambda r: r['fused_margin'])
+    print('Tightest 6 newly placed segments overall (by fused margin):')
+    for rec in all_seg_records[:6]:
+        print(
+            '  %s/%s cell=%2d: pred=%s gt=%s | A:%s(%.3f) vs %s (m=%.3f) | T:%s(%.3f) | fused_m=%.2f (2nd=%s) | grp_agree=%s'
+            % (
+                rec['split'], rec['tag'], rec['cid'], rec['pred'], rec['gt'],
+                rec['pred_hsv'], rec['hsv_top1'], rec['hsv_top2'], rec['hsv_margin'],
+                rec['pred_shape'], rec['shape_top1'], rec['fused_margin'], rec['fused_top2'],
+                rec['group_agree'],
+            )
+        )
+
+    if params.save_debug and all_seg_records:
+        # Build 3x4 grid of the 12 tightest segment cards
+        cards = [render_segment_card(r, size=240) for r in all_seg_records[:12]]
+        rows_img = []
+        for row_i in range(0, len(cards), 4):
+            row_cards = cards[row_i:row_i + 4]
+            while len(row_cards) < 4:
+                row_cards.append(np.full_like(cards[0], 25))
+            rows_img.append(np.hstack(row_cards))
+        cv.imwrite(os.path.join(out_root, 'worst_12_color_margins.jpg'), np.vstack(rows_img))
+
+        save_color_margin_plot(
+            os.path.join(out_root, 'color_margins.png'),
+            all_seg_records, params.color_order,
+        )
+
+        if fake_test_tiles:
+            ft_sheet = build_contact_sheet(fake_test_tiles, cols=5, tile_size=340)
+            if ft_sheet is not None:
+                cv.imwrite(os.path.join(out_root, 'fake_test_all_20_colors.jpg'), ft_sheet)
+
+        print('Saved Step 1.5 debug outputs to:', out_root)
+
+
+def run_score_check(params, splits=('train', 'fake_test')):
+    """Run Steps 2.1-2.3: pure-logic GT scoring check + end-to-end Part 1 + move scoring."""
+    ref_img = cv.imread(params.empty_board_path)
+    if ref_img is None:
+        raise FileNotFoundError('Missing empty reference board: %s' % params.empty_board_path)
+    ref_warped, _, _ = extract_board(ref_img, params)
+    grid = fit_hex_grid(ref_warped, params)
+    templates = load_symbol_templates(params)
+
+    # 1) Pure logic validation directly on ground-truth positions & colors
+    print('=== 1. Pure scoring-logic validation on GT inputs ===')
+    for split in splits:
+        board_dir, _, gt_dir = params.get_split_dirs(split)
+        if gt_dir is None:
+            continue
+        games = list_game_images(board_dir)
+        ok = 0
+        total = 0
+        max_cum = 0
+        fails = []
+        game1_history = []
+
+        for game_id, moves in games.items():
+            board = create_initial_board_matrix(params.hex_board_radius)
+            player_scores = create_player_scores(params.color_order)
+            for move_idx, _ in moves:
+                tag = '%d_%02d' % (game_id, move_idx)
+                gt_segs, gt_score_tokens = load_move_ground_truth(os.path.join(gt_dir, tag + '.txt'))
+                pts_by_col, pred_tokens = apply_move_and_score(
+                    board, gt_segs, grid, params.color_order, radius=params.hex_board_radius
+                )
+                player_id, cum_vec = update_cumulative_score(
+                    player_scores, move_idx, pts_by_col, params.color_order,
+                    max_track=params.max_score_track,
+                )
+                max_cum = max(max_cum, max(cum_vec))
+                total += 1
+                if pred_tokens == gt_score_tokens:
+                    ok += 1
+                else:
+                    fails.append((tag, pred_tokens, gt_score_tokens))
+
+                if split == 'train' and game_id == 1 and move_idx <= 8:
+                    game1_history.append((move_idx, player_id, pred_tokens, cum_vec))
+
+        print('[%s GT-logic] Move scores: %d / %d (%.1f%%) | max cumulative score=%d'
+              % (split, ok, total, 100.0 * ok / max(1, total), max_cum))
+        if fails:
+            print('  FAILED SCORES:', fails)
+        if game1_history:
+            print('  Train Game 1 moves 1-8 (compare with Tema1.pdf pp.6-8):')
+            for midx, pid, toks, vec in game1_history:
+                print('    move %d (P%d): %-8s -> t%d = %s' % (midx, pid, ' '.join(toks), pid, vec))
+
+    # 2) Full end-to-end Part 1 detections -> Part 2 scoring -> write txt files -> evaluate
+    print('\n=== 2. End-to-end (CV detection + scoring) evaluation ===')
+    for split in splits:
+        board_dir, _, gt_dir = params.get_split_dirs(split)
+        pred_dir = os.path.join(params.predictions_dir, split)
+        os.makedirs(pred_dir, exist_ok=True)
+        games = list_game_images(board_dir)
+
+        for game_id, moves in games.items():
+            board = create_initial_board_matrix(params.hex_board_radius)
+            player_scores = create_player_scores(params.color_order)
+            occupied_prev = set()
+
+            for move_idx, img_path in moves:
+                tag = '%d_%02d' % (game_id, move_idx)
+                warped, _, _ = extract_board(cv.imread(img_path), params)
+                occ_scores, _ = compute_cell_occupancy_scores(warped, grid, params)
+                pred_pair, _ = detect_new_piece_positions(
+                    occ_scores, occupied_prev, grid, params, move_idx=move_idx
+                )
+                pred_segments = []
+                for cid in pred_pair:
+                    pred_col, _ = classify_cell_color(warped, cid, grid, templates, params)
+                    pred_segments.append((cid, pred_col))
+
+                pts_by_col, pred_tokens = apply_move_and_score(
+                    board, pred_segments, grid, params.color_order, radius=params.hex_board_radius
+                )
+                update_cumulative_score(
+                    player_scores, move_idx, pts_by_col, params.color_order,
+                    max_track=params.max_score_track,
+                )
+
+                write_move_prediction(
+                    os.path.join(pred_dir, tag + '.txt'), pred_segments, pred_tokens
+                )
+                occupied_prev = set(occupied_prev) | set(pred_pair)
+
+        if gt_dir is not None:
+            evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=split)
+
+
+def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=None, rebuild_templates=False):
+    """Run the complete end-to-end pipeline (Steps 1.1-2.5) and write submission txt files."""
+    # 1. Calibrate hex grid from empty board
+    ref_board_img = cv.imread(params.empty_board_path)
+    if ref_board_img is None:
+        raise FileNotFoundError('Missing empty reference board: %s' % params.empty_board_path)
+    ref_warped, _, _ = extract_board(ref_board_img, params)
+    grid = fit_hex_grid(ref_warped, params)
+
+    # 2. Load (or build) the 6 symbol templates
+    tpl_ok = all(
+        os.path.exists(os.path.join(params.templates_dir, '%s.png' % c))
+        for c in params.color_order
+    )
+    if rebuild_templates or not tpl_ok:
+        templates, _ = build_symbol_templates(params, grid, save=True)
+    else:
+        templates = load_symbol_templates(params)
+
+    # 3. Calibrate 6x19 scoreboard grid from empty scoreboard
+    ref_sb_img = cv.imread(params.empty_scoreboard_path)
+    if ref_sb_img is None:
+        raise FileNotFoundError('Missing empty scoreboard: %s' % params.empty_scoreboard_path)
+    ref_sb_warped, _, _ = extract_scoreboard(ref_sb_img, params)
+    sb_grid = detect_scoreboard_grid(ref_sb_warped, params)
+
+    out_debug = os.path.join(params.debug_dir, 'step_2_4')
+    if params.save_debug:
+        os.makedirs(out_debug, exist_ok=True)
+        cv.imwrite(
+            os.path.join(out_debug, 'scoreboard_grid_ref.jpg'),
+            draw_scoreboard_debug(
+                ref_sb_warped, sb_grid, (0, 0, 0, 0, 0, 0), params.color_order,
+                label_text='empty ref (tabla_scor_1.jpg)',
+            ),
+        )
+
+    for split in splits:
+        board_dir, score_dir, gt_dir = params.get_split_dirs(split)
+        pred_dir = out_dir_override if out_dir_override else os.path.join(params.predictions_dir, split)
+        os.makedirs(pred_dir, exist_ok=True)
+
+        # Scan this split's table-scor/ folder ONCE (never hardcoded across splits)
+        print('\n[%s] Indexing scoreboard pool in %s ...' % (split, score_dir))
+        pool = index_scoreboard_pool(score_dir, sb_grid, params)
+        recs = sorted(pool['file_records'], key=lambda r: r['min_margin'])
+        worst = recs[0]
+        print(
+            '[%s] Indexed %d scoreboards -> %d unique vectors | collisions=%d | '
+            'tightest col margin=%.1f (ratio=%.2fx) on %s %s'
+            % (
+                split, pool['total_images'], pool['unique_vectors'], len(pool['collisions']),
+                worst['min_margin'], worst['min_ratio'], worst['filename'], worst['vector'],
+            )
+        )
+        if pool['collisions']:
+            print('  Scoreboard vector collisions:', pool['collisions'])
+
+        if params.save_debug and split == splits[0]:
+            # Save a crisp row of the 8 tightest-margin scoreboards for eye check
+            cards = []
+            for r in recs[:8]:
+                lbl = '%s %s m=%.0f' % (r['filename'][:-4], ''.join(str(x) for x in r['vector']), r['min_margin'])
+                vis = draw_scoreboard_debug(r['warped'], sb_grid, r['vector'], params.color_order, label_text=lbl)
+                cards.append(cv.resize(vis, (240, 620)))
+            grid_vis = np.vstack([np.hstack(cards[:4]), np.hstack(cards[4:8])])
+            cv.imwrite(os.path.join(out_debug, 'worst_8_scoreboards.jpg'), grid_vis)
+            print('  Saved Step 2.4 debug visuals to:', out_debug)
+
+        games = list_game_images(board_dir)
+        non_exact_matches = []
+
+        for game_id, moves in games.items():
+            board = create_initial_board_matrix(params.hex_board_radius)
+            player_scores = create_player_scores(params.color_order)
+            occupied_prev = set()
+            mapping_pairs = []
+
+            for move_idx, img_path in moves:
+                tag = '%d_%02d' % (game_id, move_idx)
+                warped, _, _ = extract_board(cv.imread(img_path), params)
+                occ_scores, _ = compute_cell_occupancy_scores(warped, grid, params)
+                pred_pair, _ = detect_new_piece_positions(
+                    occ_scores, occupied_prev, grid, params, move_idx=move_idx
+                )
+                pred_segments = []
+                for cid in pred_pair:
+                    pred_col, _ = classify_cell_color(warped, cid, grid, templates, params)
+                    pred_segments.append((cid, pred_col))
+
+                pts_by_col, pred_tokens = apply_move_and_score(
+                    board, pred_segments, grid, params.color_order, radius=params.hex_board_radius
+                )
+                _, cum_vec = update_cumulative_score(
+                    player_scores, move_idx, pts_by_col, params.color_order,
+                    max_track=params.max_score_track,
+                )
+
+                sb_fname, exact, l1_dist = match_scoreboard_image(cum_vec, pool)
+                if not exact:
+                    non_exact_matches.append((tag, cum_vec, sb_fname, l1_dist))
+
+                write_move_prediction(
+                    os.path.join(pred_dir, tag + '.txt'), pred_segments, pred_tokens
+                )
+                mapping_pairs.append((tag + '.jpg', sb_fname))
+                occupied_prev = set(occupied_prev) | set(pred_pair)
+
+            write_scoreboard_mapping(
+                os.path.join(pred_dir, '%d_mapare_table_scor.txt' % game_id), mapping_pairs
+            )
+
+        if non_exact_matches:
+            print('[%s] WARNING: %d moves had no exact scoreboard match: %s'
+                  % (split, len(non_exact_matches), non_exact_matches[:10]))
+        else:
+            print('[%s] All moves matched an exact scoreboard vector in the pool!' % split)
+
+        print('[%s] Predictions written to: %s' % (split, pred_dir))
+        if gt_dir is not None:
+            evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=split)
+
+
 def main():
     parser = argparse.ArgumentParser(description='Ingenious board scanner')
     parser.add_argument(
-        '--stage', default='positions', choices=['board', 'grid', 'positions'],
-        help='Pipeline stage to run (board=1.1, grid=1.2, positions=1.3+1.4)',
+        '--stage', default='all', choices=['board', 'grid', 'positions', 'colors', 'score', 'all'],
+        help='Pipeline stage to run (default: all = full end-to-end Steps 1.1-2.5)',
     )
     parser.add_argument(
         '--splits', nargs='+', default=['train', 'fake_test'],
         choices=['train', 'fake_test', 'test'],
     )
+    parser.add_argument('--out-dir', default=None, help='Optional custom output directory for txt files')
+    parser.add_argument('--rebuild-templates', action='store_true', help='Rebuild symbol templates from train')
     parser.add_argument('--no-debug', action='store_true', help='Skip saving debug images')
     args = parser.parse_args()
 
@@ -509,6 +1014,15 @@ def main():
         run_hex_grid_check(params, splits=args.splits)
     elif args.stage == 'positions':
         run_positions_check(params, splits=args.splits)
+    elif args.stage == 'colors':
+        run_colors_check(params, splits=args.splits, rebuild_templates=args.rebuild_templates)
+    elif args.stage == 'score':
+        run_score_check(params, splits=args.splits)
+    elif args.stage == 'all':
+        run_full_pipeline(
+            params, splits=args.splits, out_dir_override=args.out_dir,
+            rebuild_templates=args.rebuild_templates,
+        )
 
 
 if __name__ == '__main__':

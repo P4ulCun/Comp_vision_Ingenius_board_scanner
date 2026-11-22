@@ -23,15 +23,15 @@ flowchart LR
   - Verified by eye (`dx=67.00 px`, 6-corner fit max err `0.37 px`, `100/100` + `20/20` GT adjacency valid).
 - [x] **1.3 Occupancy** (`src/occupancy.py`): per cell, non-white pixel ratio `(V < 140) | (S > 75)` inside the 70% inner hex mask (threshold `0.25`). Gap `0.507` across 10,200 cells (`emp_max=0.049`, `occ_min=0.555`).
 - [x] **1.4 New piece** (`src/occupancy.py`): among free adjacent pairs, maximize `min(s_a, s_b) + 0.5*(s_a + s_b)`. Result: `100/100` train (`min margin 0.550`), `20/20` fake_test (`min margin 0.610`), `120/120` exact occupancy sets.
-- [ ] **1.5 Color**: HSV features of the symbol pixels → nearest centroid / kNN trained on all GT-labelled cells (thousands of samples from the state history). Shape (template matching) as a tie-breaker for hard pairs (B is pale/low saturation; R/O, O/Y close in hue).
-- [ ] **1.6 Validate**: 100% positions + colors on train and fake_test, inspect smallest margins.
+- [x] **1.5 Color** (`src/color_classifier.py`): double-gate **`A + T`** — Gate 1 = Lab 7 HSV `cv.inRange` pixel ratio (with live-tuned `B: LS=67, LV=130`, Red Hue wrap), Gate 2 = Lab 6 `cv.matchTemplate` using 6 averaged re-centered `45×45` grayscale templates saved in `src/templates/`. Z-score fusion (`0.65 A + 0.35 T`) + group-agreement alarm.
+- [x] **1.6 Validate**: `train` **100/100** moves (`2100/2100` occ cells, `min fused_margin 1.49`, `200/200` gate agree), held-out `fake_test` **20/20** moves (`420/420` occ cells, `min fused_margin 1.59`, `40/40` gate agree). Verified by eye.
 
 ## Part 2 — Scoring
-- [ ] **2.1 Board state** per game: color for every cell, printed corners included.
-- [ ] **2.2 Move score**: 6-direction rule; first validate on GT positions/colors only (pure logic → must be 100%), then output `kC` line in order R G O B Y P.
-- [ ] **2.3 Cumulative score** per player (odd moves P1, even P2).
-- [ ] **2.4 Score-board reader**: warp score board, per column find the cube row (0..18) → score vector for all 200 pool images (cache it). Match by vector. Bonus: no match ⇒ flags a detection error.
-- [ ] **2.5 Output + official eval**: write txt files in the required format, run `evalueaza_solutie.py` (copied, paths adapted) on fake_test.
+- [x] **2.1 Board state** (`src/scoring.py`): `11×11` axial-coordinate matrix `board[r+5, q+5]` seeded with the 6 printed corners.
+- [x] **2.2 Move score** (`src/scoring.py`): 6-direction ray walk on pre-move matrix before committing both segments; output `kC` tokens in `R G O B Y P` order (or `-` for 0-point moves). Validated: `100/100` train, `20/20` fake_test.
+- [x] **2.3 Cumulative score** (`src/scoring.py`): per player (odd moves P1, even P2), capped at `18` (matches `Tema1.pdf` pp. 6–8).
+- [x] **2.4 Score-board reader** (`src/scoreboard_reader.py`): warp each `table-scor/` image to `400×1000` (reusing Step 1.1 `B - R` + 4-edge `fitLine`), auto-detect the `6×19` white grid on `tabla_scor_1.jpg`, detect each column's cube row via pure CIELAB chroma residual `(a*, b*)` vs empty ref (`sb_l_weight = 0.0`, immune to glare & cast shadows), scan the pool once per run (no hardcoded map). `200/200` unique vectors, `0` collisions.
+- [x] **2.5 Output + official eval**: `train` **8.00 / 8.00 (100%)** (`100/100` pos, col, score, scoreboard); `fake_test` **1.60 / 1.60 (100%)** (`20/20` pos, col, score, scoreboard). Official `evalueaza_solutie.py` runs cleanly with 0 errors.
 
 ## Part 3 — Delivery
 - [ ] README (libs + how to run), `requirements.txt`, PDF doc ≥2 pages (method, visuals, AI-tool usage), dry run in a fresh venv.
