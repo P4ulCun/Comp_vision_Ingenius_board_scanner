@@ -1000,12 +1000,16 @@ def main():
         '--splits', nargs='+', default=['train', 'fake_test'],
         choices=['train', 'fake_test', 'test'],
     )
+    parser.add_argument(
+        '--data-root', default=None,
+        help='Optional dataset root containing antrenare/, evaluare/, testare/, imagini_auxiliare/',
+    )
     parser.add_argument('--out-dir', default=None, help='Optional custom output directory for txt files')
     parser.add_argument('--rebuild-templates', action='store_true', help='Rebuild symbol templates from train')
     parser.add_argument('--no-debug', action='store_true', help='Skip saving debug images')
     args = parser.parse_args()
 
-    params = Parameters()
+    params = Parameters(data_root=args.data_root)
     params.save_debug = not args.no_debug
 
     if args.stage == 'board':

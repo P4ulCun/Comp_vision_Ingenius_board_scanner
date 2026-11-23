@@ -34,7 +34,8 @@ flowchart LR
 - [x] **2.5 Output + official eval**: `train` **8.00 / 8.00 (100%)** (`100/100` pos, col, score, scoreboard); `fake_test` **1.60 / 1.60 (100%)** (`20/20` pos, col, score, scoreboard). Official `evalueaza_solutie.py` runs cleanly with 0 errors.
 
 ## Part 3 — Delivery
-- [ ] README (libs + how to run), `requirements.txt`, PDF doc ≥2 pages (method, visuals, AI-tool usage), dry run in a fresh venv.
+- [x] **3.1 Packaging & dry run**: `README.md` (libs + run commands), `--data-root` CLI support, fresh-venv dry run on isolated submission files → `1.60 / 1.60` with official `evalueaza_solutie.py`.
+- [x] **3.2 PDF documentation**: 4-page Romanian technical report (`Documentatie_Tema1.pdf`, editable via `docs/documentatie.html` + `docs/build_pdf.py`) with all `poze_progres/` figures, code snippets, HSV table, results, `[GRUPA_NUME_PRENUME]` placeholder, and mandatory AI-tool disclosure. Ready to swap placeholder and zip for 1 Dec submission.
 
 ## Open questions / risks
 - Pose variation: is the board really fixed enough, or do we need per-image warping? (check in 1.1)

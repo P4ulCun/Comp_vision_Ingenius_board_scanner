@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>CAVA — Tema 1: Calculator automat de scor pentru jocul Ingenious</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 10.5mm 12mm 11mm 12mm;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 8.55pt;
+    line-height: 1.36;
+    color: #1f242b;
+    margin: 0;
+    padding: 0;
+  }
+  .header {
+    border-bottom: 2px solid #1b4965;
+    padding-bottom: 5px;
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-left .uni {
+    font-size: 7.8pt;
+    color: #4f5d6b;
+    letter-spacing: 0.2px;
+  }
+  .header-left h1 {
+    font-size: 13.2pt;
+    color: #133146;
+    margin: 1px 0 1px 0;
+  }
+  .header-left .sub {
+    font-size: 8.4pt;
+    color: #36556b;
+  }
+  .header-right {
+    text-align: right;
+    font-size: 8.2pt;
+    background: #eef5f9;
+    border: 1px solid #b9d3e3;
+    border-radius: 4px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  .header-right .author {
+    font-weight: 700;
+    color: #133146;
+  }
+  h2 {
+    font-size: 10.2pt;
+    color: #133146;
+    border-left: 3.5px solid #1b4965;
+    padding-left: 6px;
+    margin: 8px 0 4px 0;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 9pt;
+    color: #214e6b;
+    margin: 5px 0 2.5px 0;
+    page-break-after: avoid;
+  }
+  p { margin: 0 0 4px 0; text-align: justify; }
+  ul { margin: 2px 0 4px 0; padding-left: 16px; }
+  li { margin-bottom: 2px; }
+  code {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 7.9pt;
+    background: #f1f4f7;
+    padding: 0.5px 3px;
+    border-radius: 3px;
+    color: #12344d;
+  }
+  pre {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 7.4pt;
+    line-height: 1.28;
+    background: #f6f8fa;
+    border: 1px solid #d8e1e8;
+    border-left: 3px solid #2b6cb0;
+    border-radius: 3px;
+    padding: 4.5px 7px;
+    margin: 4px 0 5px 0;
+    overflow-x: hidden;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  .pipeline-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f3f7fa;
+    border: 1px solid #c6d9e7;
+    border-radius: 5px;
+    padding: 5px 7px;
+    margin: 5px 0 6px 0;
+    font-size: 7.6pt;
+    font-weight: 600;
+    color: #133146;
+    page-break-inside: avoid;
+  }
+  .pipeline-bar .step {
+    background: #ffffff;
+    border: 1px solid #8eb3cc;
+    border-radius: 4px;
+    padding: 2.5px 5px;
+    text-align: center;
+  }
+  .pipeline-bar .arrow { color: #1b4965; font-weight: 700; padding: 0 2px; }
+  .fig {
+    margin: 4px 0 5px 0;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+  .fig img {
+    max-width: 100%;
+    border: 1px solid #cfd8df;
+    border-radius: 3px;
+    display: block;
+    margin: 0 auto;
+  }
+  .fig-caption {
+    font-size: 7.6pt;
+    color: #4a5562;
+    margin-top: 2px;
+    font-style: italic;
+  }
+  .two-col {
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+    page-break-inside: avoid;
+  }
+  .two-col > div { flex: 1; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7.7pt;
+    margin: 4px 0 5px 0;
+    page-break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #cbd5df;
+    padding: 2.5px 5px;
+    text-align: left;
+  }
+  th {
+    background: #e9f1f7;
+    color: #133146;
+    font-weight: 700;
+  }
+  td.num, th.num { text-align: right; }
+  .callout {
+    background: #f8fbfd;
+    border: 1px solid #c9dce8;
+    border-left: 3.5px solid #2b6cb0;
+    border-radius: 3px;
+    padding: 5px 8px;
+    margin: 5px 0 7px 0;
+    font-size: 8.6pt;
+    page-break-inside: avoid;
+  }
+  .ai-box {
+    background: #fcfaf4;
+    border: 1px solid #e2d4ae;
+    border-left: 3.5px solid #b7791f;
+    border-radius: 3px;
+    padding: 6px 9px;
+    margin-top: 6px;
+    font-size: 8.6pt;
+    page-break-inside: avoid;
+  }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<!-- ======================== PAGE 1 ======================== -->
+<div class="header">
+  <div class="header-left">
+    <div class="uni">Universitatea din București · Facultatea de Matematică și Informatică · CAVA 2026</div>
+    <h1>Tema 1 — Calculator automat de scor pentru jocul Ingenious</h1>
+    <div class="sub">Documentația tehnică a soluției (viziune artificială clasică: OpenCV + NumPy)</div>
+  </div>
+  <div class="header-right">
+    <div class="author">[GRUPA_NUME_PRENUME]</div>
+    <div>Grupa: [GRUPA]</div>
+    <div>Data: Noiembrie 2026</div>
+  </div>
+</div>
+
+<h2>1. Prezentare generală și arhitectura soluției</h2>
+<p>
+  Sistemul determină automat, pentru fiecare mutare <code>g_ii.jpg</code> dintr-un joc de <em>Ingenious</em> în doi jucători
+  (5 jocuri × 20 mutări), pozițiile celor două segmente nou plasate (<code>1..85</code>), culorile acestora
+  (<code>R, G, O, B, Y, P</code>), punctajul obținut la mutarea curentă și imaginea corespunzătoare a tablei de scor din colecția
+  <code>table-scor/</code> (200 imagini candidate). Întreaga soluție folosește exclusiv metode clasice de viziune artificială
+  (<code>opencv-python</code>, <code>numpy</code>), inspirate direct din <strong>Laboratorul 6</strong> (extragerea careului Sudoku și
+  <em>template matching</em>) și <strong>Laboratorul 7</strong> (filtrare HSV interactivă cu <em>trackbar</em>), fără rețele neuronale.
+</p>
+
+<div class="pipeline-bar">
+  <div class="step">1. Extragere tablă<br>(B−R + fitLine + warp)</div>
+  <div class="arrow">→</div>
+  <div class="step">2. Grilă hexagonală<br>(91 celule axiale)</div>
+  <div class="arrow">→</div>
+  <div class="step">3. Ocupare &amp; piesă nouă<br>(non-alb + pereche)</div>
+  <div class="arrow">→</div>
+  <div class="step">4. Culoare dublă A+T<br>(HSV + șabloane)</div>
+  <div class="arrow">→</div>
+  <div class="step">5. Scor &amp; Table scor<br>(matrice 11×11 + Lab)</div>
+</div>
+
+<p>
+  Deoarece evaluarea este binară (totul sau nimic per imagine) și o singură eroare de detecție corupe starea tablei pentru toate
+  mutările ulterioare ale jocului, fiecare etapă a fost proiectată astfel încât să maximizeze <strong>marja de decizie</strong>
+  (distanța dintre cel mai dificil caz corect și pragul de decizie), nu doar acuratețea brută. Toți parametrii și constantele sunt
+  centralizați în clasa <code>Parameters</code> (<code>src/parameters.py</code>), iar punctul de intrare este <code>src/run_project.py</code>.
+</p>
+
+<h2>2. Extragerea și redresarea tablei de joc (<code>src/board_extraction.py</code>)</h2>
+<p>
+  Imaginile au rezoluția <code>1844×3720</code> și surprind tabla pătrată neagră pe o masă din lemn maro. O pragurare simplă în tonuri
+  de gri (ca în Laboratorul 6) nu este robustă, deoarece reflexia luminii din colțul dreapta-sus al tablei ridică luminozitatea
+  cartonului negru la <code>V ≈ 126</code>, depășind lemnul mai întunecat din partea inferioară a fotografiei (<code>V ≈ 108</code>).
+</p>
+<ul>
+  <li><strong>Segmentare cromatică cald/rece (<code>B − R &gt; 4</code>):</strong> lemnul are nuanță caldă peste tot (99% din pixelii
+      mesei au <code>B − R ≤ −4</code>), în timp ce tabla negru-albăstruie rămâne rece chiar și sub reflexie (95% din rama tablei are
+      <code>B − R ≥ +12</code>). Pragul <code>4</code> cade în mijlocul văii dintre cele două distribuții.</li>
+  <li><strong>Curățare morfologică:</strong> închidere și deschidere cu kernel <code>15×15</code> (astupă fantele decupate de pe marginea
+      tablei și elimină zgomotul izolat), apoi selectarea conturului extern de arie maximă.</li>
+  <li><strong>Colțuri sub-pixel prin <code>cv.fitLine</code>:</strong> colțurile brute extreme (<code>argmin/argmax</code> pe <code>x+y</code>
+      și <code>y−x</code>) oscilează cu 5–7 px pe colțurile ușor rotunjite ale cartonului. Folosim extremele doar pentru a selecta porțiunea
+      centrală (76%, ignorând 12% la fiecare capăt) a fiecăreia dintre cele 4 laturi drepte, ajustăm 4 drepte robuste
+      (<code>cv.DIST_HUBER</code>) și le intersectăm pentru colțurile <code>[TL, TR, BR, BL]</code>. Corelația de aliniere pe colțurile
+      imprimate față de tabla goală de referință crește de la <code>0.906</code> la <strong><code>0.981</code></strong> (minim <code>0.949</code>
+      pe toate cele 120 imagini).</li>
+  <li><strong>Redresare perspectivă (<code>1260×1260</code>):</strong> tabla fizică este un pătrat 1:1 (<code>~1551×1549 px</code>, raport
+      măsurat <code>[0.9986, 1.0002]</code>). Redresarea la <code>1260×1260</code> oferă o distanță de exact <code>67.00 px</code> între
+      centrele celulelor, păstrând detaliul nativ al camerei (<code>~82 px</code>/celulă) fără interpolare artificială.</li>
+</ul>
+
+<pre>b, _, r = cv.split(image)
+mask = ((b.astype(np.int16) - r.astype(np.int16)) &gt; params.br_diff_threshold).astype(np.uint8) * 255
+kernel = cv.getStructuringElement(cv.MORPH_RECT, (15, 15))
+mask = cv.morphologyEx(cv.morphologyEx(mask, cv.MORPH_CLOSE, kernel), cv.MORPH_OPEN, kernel)
+# Contur maxim -&gt; selectie inlieri pe 76% central al celor 4 laturi -&gt; cv.fitLine(DIST_HUBER) -&gt; intersectii -&gt; warpPerspective(1260x1260)</pre>
+
+<div class="fig">
+  <img src="../poze_progres/step1_board_detection.jpg" style="max-height: 62mm;">
+  <div class="fig-caption">Figura 1: Detectarea celor 4 colțuri prin intersecția dreptelor ajustate (stânga) și tabla redresată la 1260×1260 px (dreapta).</div>
+</div>
+
+<!-- ======================== PAGE 2 ======================== -->
+<div class="page-break"></div>
+
+<h2>3. Calibrarea grilei hexagonale și masca interioară (<code>src/hex_grid.py</code>)</h2>
+<p>
+  Zona activă pentru varianta în 2 jucători este un hexagon regulat cu latura de 6 celule (rază axială <code>5</code>), conținând
+  <strong>91 de celule</strong> (rânduri de lungimi <code>6, 7, 8, 9, 10, 11, 10, 9, 8, 7, 6</code>): <strong>85 celule jucabile</strong>
+  numerotate <code>1..85</code> de la stânga la dreapta și de sus în jos (conform Fig. 3 din enunț), plus cele <strong>6 simboluri
+  imprimate din colțuri</strong>: <code>R (0,−5)</code>, <code>G (5,−5)</code>, <code>P (−5,0)</code>, <code>B (5,0)</code>,
+  <code>Y (−5,5)</code> și <code>O (0,5)</code> în coordonate axiale <code>(q, r)</code>.
+</p>
+<ul>
+  <li><strong>Calibrare automată fără coordonate hardcodate:</strong> pe tabla goală redresată (<code>imagini_auxiliare/tabla_joc_1.jpg</code>),
+      izolăm cele 6 celule întunecate ale simbolurilor imprimate (<code>gray &lt; 90</code>, arie <code>0.14%–0.38%</code> din aria tablei,
+      în interiorul zonei centrale <code>[15%, 85%]</code>) și calculăm centroizii lor. O ajustare afină prin cele mai mici pătrate
+      <code>[q, r, 1] · C = [x, y]</code> mapează toate cele 91 celule cu eroare medie de <strong><code>0.29 px</code></strong>
+      (eroare maximă <code>0.37 px</code>), rezultând pasul orizontal <code>dx = 67.00 px</code> și pasul vertical <code>dy = 57.95 px</code>
+      (<code>dy/dx = 0.8649</code>, față de valoarea teoretică √3/2 = <code>0.8660</code>).</li>
+  <li><strong>Mască interioară micșorată la <code>70%</code>:</strong> piesele fizice așezate manual pot fi ușor deplasate (5–10 px).
+      Similar decupării cu <code>±20 px</code> din Laboratorul 6, generăm o mască etichetată <code>1260×1260</code> în care fiecare hexagon
+      este micșorat la <code>70%</code> din rază (<code>inner_R = 27.08 px</code>, <code>1.980 px</code>/celulă), lăsând o <strong>zonă tampon
+      de <code>10.0 px</code></strong> pe fiecare latură astfel încât o piesă vecină să nu contamineze niciodată o celulă goală.</li>
+</ul>
+
+<div class="two-col">
+  <div style="flex: 1.05;">
+    <div class="fig" style="margin-top: 2px;">
+      <img src="../poze_progres/step2_hexagon_mask_position.jpg" style="max-height: 70mm;">
+      <div class="fig-caption">Figura 2: Grila de 91 celule (cyan), măștile interioare la 70% (verde) și indexarea 1..85 suprapuse pe tabla goală.</div>
+    </div>
+  </div>
+  <div style="flex: 1.15;">
+    <h2 style="margin-top: 2px;">4. Ocupare și detecția noii piese (<code>src/occupancy.py</code>)</h2>
+    <p>
+      O celulă goală este albă-albăstruie (luminozitate mare <code>V ≈ 190–250</code>, saturație mică <code>S ≈ 10–45</code>).
+      O piesă plasată este un hexagon negru (<code>V &lt; 140</code>, chiar și sub reflexia din dreapta-sus) cu un simbol colorat
+      saturat (<code>S &gt; 75</code>) în centru. Definim scorul de ocupare al celulei <code>i</code> ca <strong>fracția de pixeli
+      non-albi</strong> din masca interioară de 70%:
+    </p>
+    <pre>non_white = (hsv[:, :, 2] &lt; 140) | (hsv[:, :, 1] &gt; 75)
+score[i] = float(np.mean(non_white[ys, xs]))</pre>
+    <p>
+      Pe toate cele <strong>10.200 de celule</strong> evaluate (120 imagini), celulele goale au scor în <code>[0.000, 0.049]</code>, iar
+      cele ocupate în <code>[0.555, 0.890]</code> — un <strong>gol liber de <code>0.507</code></strong> (pragul de verificare
+      <code>0.25</code> separă exact <code>120/120</code> table).
+    </p>
+    <p>
+      <strong>Selecția noii piese:</strong> urmărind starea anterioară <code>occupied_prev</code> a jocului, evaluăm toate perechile
+      <em>adiacente</em> libere <code>(a, b)</code> și maximizăm obiectivul:
+    </p>
+    <pre>pair_score = min(s_a, s_b) + 0.5 * (s_a + s_b)</pre>
+    <p>
+      Termenul <code>min</code> acționează ca o poartă logică <strong>ȘI</strong> (împiedică asocierea unei celule întunecate cu un
+      vecin gol ușor umbrit), iar media departajează natural perechile valide. Acuratețea obținută este <strong>100/100</strong> pe
+      <code>train</code> (marjă minimă <code>0.550</code>) și <strong>20/20</strong> pe <code>fake_test</code> (marjă minimă <code>0.610</code>).
+    </p>
+  </div>
+</div>
+
+<div class="fig">
+  <img src="../poze_progres/step3-4_detect_new_piece.jpg" style="max-height: 72mm;">
+  <div class="fig-caption">Figura 3: Progresia detectării noii piese adiacente pe toate cele 20 de mutări ale jocului de validare (fake_test) — 20/20 corect, fără acces la ground-truth.</div>
+</div>
+
+<!-- ======================== PAGE 3 ======================== -->
+<div class="page-break"></div>
+
+<h2>5. Clasificarea dublă Culoare + Formă „A + T" (<code>src/color_classifier.py</code>)</h2>
+<p>
+  Inspecția vizuală a mutărilor târzii a arătat că piesele așezate manual pot fi decalate cu 6–10 px față de centrul celulei, iar
+  variațiile de reflexie pot afecta culorile apropiate. De aceea am proiectat un clasificator <strong>dublă-poartă (double-gate)</strong>
+  care combină două metode complementare din laboratoare, extrăgând mai întâi un patch extins <code>81×81 px</code> în jurul centrului celulei:
+</p>
+<ul>
+  <li><strong>Poarta A — Filtrare cromatică HSV (Laboratorul 7):</strong> pentru fiecare dintre cele 6 culori numărăm fracția de pixeli
+      dintr-un disc interior (rază <code>28 px</code>) care cad în intervalul <code>cv.inRange</code> corespunzător. Pentru Roșu (care
+      traversează discontinuitatea <code>H = 0 / 179</code> în OpenCV), funcția <code>hsv_mask_with_wrap</code> reunește automat
+      <code>[LH..179] ∪ [0..UH]</code>. Intervalele au fost verificate live cu unealta interactivă cu trackbar
+      <code>src/color_trackbar.py</code>; în special, ridicarea pragului pentru Albastru la <strong><code>LS = 67, LV = 130</code></strong>
+      elimină atât fundalul albăstrui al celulelor goale cât și reflexiile plăcuțelor negre, reducând de ~10× pixelii fals-pozitivi pe
+      piesele non-albastre (de la <code>6.8%</code> la <code>0.7%</code>).</li>
+  <li><strong>Poarta T — Potrivire de șabloane grayscale (Laboratorul 6):</strong> din cele <code>2.100</code> celule ocupate etichetate
+      din <code>antrenare/</code> (<code>279–430</code> exemple/clasă, fără a atinge <code>fake_test</code>), localizăm centroidul pixelilor
+      luminoși ai simbolului (top 22% pe canalul <code>V</code>, <code>V ≥ 110</code>), decupăm un pătrat recentrat <code>45×45</code> grayscale
+      și medierea tuturor exemplelor produce <strong>6 șabloane canonice fără zgomot</strong> (salvate în <code>src/templates/*.png</code>).
+      La inferență, <code>cv.matchTemplate(patch_81x81, template_45x45, cv.TM_CCOEFF_NORMED)</code> culisează automat șablonul pe <code>±18 px</code>,
+      compensând complet piesele deplasate.</li>
+  <li><strong>De ce funcționează excelent împreună (test A/B cu validare încrucișată pe 5 jocuri):</strong> în tonuri de gri, forma separă
+      <strong>100.0%</strong> simbolurile <code>R</code> (stea cu 12 raze), <code>B</code> (stea cu 6 colțuri) și <code>P</code> (inel gol) —
+      complet imun la iluminare — și confundă doar grupul discurilor pline <code>{G, O, Y}</code>, care în schimb sunt separate masiv în HSV
+      (<code>O ≈ 15</code>, <code>Y ≈ 31</code>, <code>G ≈ 53</code>). Deoarece scorurile celor două porți au scări diferite, standardizăm
+      (<em>z-score</em>) fiecare vector de 6 scoruri și le combinăm liniar:</li>
+</ul>
+
+<pre>fused_scores = 0.65 * zscore(hsv_scores) + 0.35 * zscore(shape_scores)
+pred_color = color_order[int(np.argmax(fused_scores))]</pre>
+
+<div class="two-col" style="margin-top: 4px;">
+  <div style="flex: 1.05;">
+    <table>
+      <thead>
+        <tr><th>Culoare</th><th>Simbol</th><th>HSV minim (LH, LS, LV)</th><th>HSV maxim (UH, US, UV)</th><th>Medie H</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>R</strong> (Roșu)</td><td>Stea 12 raze</td><td><code>(164, 60, 90)</code></td><td><code>(5, 255, 255)</code>*</td><td><code>175</code></td></tr>
+        <tr><td><strong>G</strong> (Verde)</td><td>Sferă</td><td><code>(41, 55, 110)</code></td><td><code>(75, 255, 255)</code></td><td><code>53</code></td></tr>
+        <tr><td><strong>O</strong> (Portocaliu)</td><td>Hexagon</td><td><code>(6, 65, 110)</code></td><td><code>(23, 255, 255)</code></td><td><code>15</code></td></tr>
+        <tr><td><strong>B</strong> (Albastru)</td><td>Stea 6 colțuri</td><td><code>(85, 67, 130)</code></td><td><code>(120, 255, 255)</code></td><td><code>102</code></td></tr>
+        <tr><td><strong>Y</strong> (Galben)</td><td>Soare zimțat</td><td><code>(24, 65, 130)</code></td><td><code>(40, 255, 255)</code></td><td><code>31</code></td></tr>
+        <tr><td><strong>P</strong> (Mov)</td><td>Inel gol</td><td><code>(135, 50, 90)</code></td><td><code>(163, 255, 255)</code></td><td><code>152</code></td></tr>
+      </tbody>
+    </table>
+    <div style="font-size: 7.5pt; color: #55606e; margin-top: -4px;">*Pentru Roșu, <code>LH &gt; UH</code> activează reuniunea peste 0/179. Pe teste de stres cu reflexie puternică (+30 luminozitate), fuziunea A+T crește acuratețea de la 93.3% (HSV singur) la <strong>99.9%</strong>.</div>
+  </div>
+  <div style="flex: 0.95;">
+    <div class="fig" style="margin-top: 2px;">
+      <img src="../poze_progres/symbol_templates.jpg" style="max-height: 36mm;">
+      <div class="fig-caption">Figura 4: Cele 6 șabloane 45×45 mediate din antrenare/.</div>
+    </div>
+    <div class="callout" style="margin-top: 4px;">
+      <strong>Acord între porți:</strong> pe toate cele <code>240</code> segmente noi (200 <code>train</code> + 40 <code>fake_test</code>),
+      Poarta A și Poarta T au fost în <strong>acord 100%</strong> la nivel de grup de formă (<code>{R}, {B}, {P}, {G,O,Y}</code>), iar
+      clasificatorul a obținut <strong>2.520 / 2.520 (100%)</strong> pe toate celulele ocupate din toate imaginile!
+    </div>
+  </div>
+</div>
+
+<div class="fig">
+  <img src="../poze_progres/final_detection_new_piece_and_colors.jpg" style="max-height: 68mm;">
+  <div class="fig-caption">Figura 5: Rezultatul complet al Părții 1 (poziții + culori A+T) pe toate cele 20 de mutări ale jocului fake_test (20/20 corect).</div>
+</div>
+
+<!-- ======================== PAGE 4 ======================== -->
+<div class="page-break"></div>
+
+<h2>6. Calculul scorului și recunoașterea tablelor de scor (<code>src/scoring.py</code>, <code>src/scoreboard_reader.py</code>)</h2>
+
+<div class="two-col">
+  <div style="flex: 1.25;">
+    <h3>6.1 Matricea axială 11×11 și regula de punctaj</h3>
+    <p>
+      Starea jocului este stocată într-o matrice NumPy <code>11×11</code> (<code>board[r + 5, q + 5]</code>), inițializată cu cele
+      6 simboluri imprimate din colțuri. Spre deosebire de o reprezentare pe rânduri aliniate la stânga (care necesită ramificații
+      după paritatea rândului), în coordonate axiale toate cele 6 direcții drepte ale grilei hexagonale au pași constanți
+      <code>(dq, dr) ∈ {(1,0),(−1,0),(0,1),(0,−1),(1,−1),(−1,1)}</code> oriunde pe tablă.
+    </p>
+    <pre>for cid, col in segments:      # 1. Punctam ambele segmente inainte
+    points[col] += score_segment(board, cid, col, grid)
+for cid, col in segments:      # 2. Scriem piesa (fara auto-punctare)
+    q, r = grid['id_to_coord'][cid]
+    board[r + 5, q + 5] = col</pre>
+    <p>
+      Punctarea ambelor segmente <em>înainte</em> de actualizarea matricei garantează prin construcție regula <em>Ingenious</em> conform
+      căreia cele două jumătăți ale aceleiași piese nu punctează una din cealaltă. Punctele non-nule se afișează în ordinea canonică
+      <code>R G O B Y P</code>, iar o mutare de 0 puncte (ex. <code>fake_test/1_06</code>) scrie caracterul <code>-</code> pe linia 3.
+      Scorurile cumulate se actualizează alternativ (mutări impare → Jucător 1, pare → Jucător 2), plafonate la <code>18</code>.
+    </p>
+
+    <h3>6.2 Citirea dinamică a celor 200 de table de scor</h3>
+    <p>
+      Nu folosim nicio mapare hardcodată: la fiecare rulare, <code>index_scoreboard_pool()</code> scanează o singură dată directorul
+      <code>table-scor/</code> al setului curent și construiește dicționarul <code>{vector_scor: fisier.jpg}</code>:
+    </p>
+    <ul>
+      <li><strong>Redresare <code>400×1000</code>:</strong> reutilizează exact detectorul <code>B − R &gt; 4</code> + <code>fitLine</code>
+          din Secțiunea 2 (raport de aspect <code>[0.3986, 0.4002]</code> pe toate 202 imaginile, 0 erori, deși tablele se deplasează
+          cu ~100 px între fotografii).</li>
+      <li><strong>Grila <code>6×19</code> auto-detectată:</strong> proiecțiile albe 1D (<code>gray &gt; 165</code>) pe tabla goală
+          <code>tabla_scor_1.jpg</code> detectează exact 7 linii verticale și 20 orizontale; fiecare celulă se micșorează cu <code>22%</code>
+          spre interior pentru a evita suprapunerea feței laterale 3D a cuburilor.</li>
+      <li><strong>Distanță cromatică pură în CIELAB <code>(a*, b*)</code>:</strong> includerea luminozității <code>L*</code> producea
+          erori (<code>92/100</code>) deoarece reflexia de pe rândul <code>18</code> și umbra aruncată imediat sub cubul mov închis
+          (<code>rând k−1</code>) aveau variații mari în <code>L*</code>. Scăzând media CIELAB a referinței goale și apoi mediana
+          coloanei (18/19 celule goale ⇒ anulează deviațiile de balans de alb) și păstrând exclusiv croma
+          <code>√(Δa² + Δb²)</code>, umbrele și reflexiile dispar complet → <strong>200/200 vectori unici (0 coliziuni)</strong>,
+          marjă minimă <code>5.0</code> (<code>1.53×</code>) pe toate cele <code>1.200</code> cuburi citite!</li>
+    </ul>
+  </div>
+  <div style="flex: 0.78;">
+    <div class="fig" style="margin-top: 2px;">
+      <img src="../poze_progres/reference_score_detection.jpg" style="max-height: 40mm;">
+      <div class="fig-caption">Figura 6a: Grila 6×19 detectată automat pe tabla goală.</div>
+    </div>
+    <div class="fig" style="margin-top: 4px;">
+      <img src="../poze_progres/toughest_8_score_board_detections.jpg" style="max-height: 67mm;">
+      <div class="fig-caption">Figura 6b: Cele 8 table de scor cu marja minimă din cele 200 — toate 48 cuburi detectate exact.</div>
+    </div>
+  </div>
+</div>
+
+<h2>7. Rezultate experimentale și validare</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Set de date</th>
+      <th class="num">Poziții (0.03)</th>
+      <th class="num">Culori (0.01)</th>
+      <th class="num">Scor mutare (0.02)</th>
+      <th class="num">Tablă scor (0.02)</th>
+      <th class="num">Punctaj total</th>
+      <th>Marje minime măsurate</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>antrenare</code></strong> (5 jocuri, 100 mutări)</td>
+      <td class="num"><strong>100 / 100</strong></td>
+      <td class="num"><strong>100 / 100</strong></td>
+      <td class="num"><strong>100 / 100</strong></td>
+      <td class="num"><strong>100 / 100</strong></td>
+      <td class="num"><strong>8.00 / 8.00</strong></td>
+      <td>ocupare <code>0.550</code> · culoare <code>1.49σ</code> · scor <code>5.0</code></td>
+    </tr>
+    <tr>
+      <td><strong><code>fake_test</code></strong> (1 joc, 20 mutări)*</td>
+      <td class="num"><strong>20 / 20</strong></td>
+      <td class="num"><strong>20 / 20</strong></td>
+      <td class="num"><strong>20 / 20</strong></td>
+      <td class="num"><strong>20 / 20</strong></td>
+      <td class="num"><strong>1.60 / 1.60</strong></td>
+      <td>ocupare <code>0.610</code> · culoare <code>1.59σ</code> · acord A/T <code>100%</code></td>
+    </tr>
+  </tbody>
+</table>
+<div style="font-size: 7.7pt; color: #4a5562; margin-top: -3px; margin-bottom: 5px;">
+  *Soluția a fost testată complet într-un mediu virtual Python 3.10 nou creat (doar cu fișierele de cod, <code>src/templates/</code>, <code>README.md</code> și <code>requirements.txt</code>) și verificată fără erori cu scriptul oficial <code>evaluare/cod_evaluare/evalueaza_solutie.py</code>.
+</div>
+
+<h2>8. Utilizarea instrumentelor de inteligență artificială</h2>
+<div class="ai-box">
+  În realizarea acestei teme am utilizat asistentul de programare bazat pe inteligență artificială <strong>Antigravity</strong>
+  (Google DeepMind, cu modelele <em>Claude Opus</em> și <em>Gemini</em>) într-un flux de lucru iterativ, pas cu pas:
+  <ul style="margin-bottom: 2px;">
+    <li><strong>Contribuția instrumentelor AI:</strong> structurarea modulară a codului Python/OpenCV în stilul laboratoarelor de curs,
+        implementarea funcțiilor din <code>src/</code>, rularea de teste A/B și analize cantitative de marje pe setul de antrenare,
+        precum și asistarea la formatarea documentației.</li>
+    <li><strong>Contribuția și validarea studentului:</strong> stabilirea arhitecturii pe etape (inclusiv ideea măștii fixe de celule pe tabla
+        redresată, clasificarea „double-gate" culoare + potrivire de șabloane și reprezentarea stării ca matrice), calibrarea vizuală
+        interactivă a intervalelor HSV prin trackbar (identificarea contaminării fundalului albastru și ajustarea <code>LS = 67</code>),
+        inspecția vizuală a fiecărei etape pe imagini de diagnostic și verificarea completă a funcționării codului.</li>
+  </ul>
+  Întregul cod a fost parcurs, înțeles și testat end-to-end; toate alegerile de proiectare și parametrii pot fi justificați la prezentarea orală.
+</div>
+
+</body>
+</html>

@@ -4,25 +4,26 @@ import os
 class Parameters:
     """Stores all paths, thresholds, and settings for the Ingenious board scanner."""
 
-    def __init__(self, split='train'):
+    def __init__(self, split='train', data_root=None):
         self.project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.data_root = os.path.abspath(data_root) if data_root is not None else self.project_root
         self.split = split
 
-        # Dataset directories (relative to repo root)
-        self.train_board_dir = os.path.join(self.project_root, 'antrenare', 'table-joc')
-        self.train_score_dir = os.path.join(self.project_root, 'antrenare', 'table-scor')
+        # Dataset directories (relative to data_root, which defaults to project_root)
+        self.train_board_dir = os.path.join(self.data_root, 'antrenare', 'table-joc')
+        self.train_score_dir = os.path.join(self.data_root, 'antrenare', 'table-scor')
         self.train_gt_dir = self.train_board_dir
 
-        self.fake_test_board_dir = os.path.join(self.project_root, 'evaluare', 'fake_test', 'table-joc')
-        self.fake_test_score_dir = os.path.join(self.project_root, 'evaluare', 'fake_test', 'table-scor')
+        self.fake_test_board_dir = os.path.join(self.data_root, 'evaluare', 'fake_test', 'table-joc')
+        self.fake_test_score_dir = os.path.join(self.data_root, 'evaluare', 'fake_test', 'table-scor')
         self.fake_test_gt_dir = os.path.join(
-            self.project_root, 'evaluare', 'fisiere_solutie', 'fake-test-ground-truth'
+            self.data_root, 'evaluare', 'fisiere_solutie', 'fake-test-ground-truth'
         )
 
-        self.test_board_dir = os.path.join(self.project_root, 'testare', 'table-joc')
-        self.test_score_dir = os.path.join(self.project_root, 'testare', 'table-scor')
+        self.test_board_dir = os.path.join(self.data_root, 'testare', 'table-joc')
+        self.test_score_dir = os.path.join(self.data_root, 'testare', 'table-scor')
 
-        self.aux_dir = os.path.join(self.project_root, 'imagini_auxiliare')
+        self.aux_dir = os.path.join(self.data_root, 'imagini_auxiliare')
         self.empty_board_path = os.path.join(self.aux_dir, 'tabla_joc_1.jpg')
         self.empty_scoreboard_path = os.path.join(self.aux_dir, 'tabla_scor_1.jpg')
 
