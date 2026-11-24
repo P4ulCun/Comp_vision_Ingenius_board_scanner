@@ -3,6 +3,7 @@ __pycache__/
 .ipynb_checkpoints/
 laboratoare/
 src/debug_output/
+dev_tools/debug_output/
 src/predictions/
 *.pyc
 .DS_Store

@@ -25,16 +25,6 @@ PRINTED_CORNERS = {
 # Negative label IDs used inside the 2D label_mask for the 6 printed corners
 PRINTED_MASK_IDS = {'R': -1, 'G': -2, 'O': -3, 'B': -4, 'Y': -5, 'P': -6}
 
-# BGR display colors for debug overlays
-COLOR_BGR = {
-    'R': (40, 40, 235),
-    'G': (60, 200, 60),
-    'O': (30, 145, 245),
-    'B': (235, 175, 50),
-    'Y': (30, 225, 240),
-    'P': (200, 70, 200),
-}
-
 
 def build_axial_layout(radius=5):
     """Build the canonical 91-cell axial layout matching Tema1.pdf Fig. 3 (1..85 + 6 corners)."""
@@ -45,7 +35,6 @@ def build_axial_layout(radius=5):
     playable_ids = []
     next_id = 1
 
-    # Row-major top-to-bottom (r = -5..+5), left-to-right (q ascending)
     for r in range(-radius, radius + 1):
         q_min = max(-radius, -radius - r)
         q_max = min(radius, radius - r)
@@ -60,7 +49,6 @@ def build_axial_layout(radius=5):
             id_to_coord[cell_id] = coord
             coord_to_id[coord] = cell_id
 
-    # Precompute neighbors for every cell (playable and printed)
     neighbors = {}
     for cell_id, (q, r) in id_to_coord.items():
         nbrs = []
@@ -117,7 +105,6 @@ def detect_printed_corners(empty_warped, params):
             'Expected 6 printed corner blobs on empty board, found %d.' % len(blobs)
         )
 
-    # Sort into top pair (R, G), middle pair (P, B), bottom pair (Y, O)
     blobs.sort(key=lambda b: b[1])
     top_pair = sorted(blobs[0:2], key=lambda b: b[0])
     mid_pair = sorted(blobs[2:4], key=lambda b: b[0])
@@ -147,7 +134,6 @@ def fit_hex_grid(empty_warped, params):
     layout = build_axial_layout(params.hex_board_radius)
     detected_corners = detect_printed_corners(empty_warped, params)
 
-    # Least-squares affine fit: [q, r, 1] @ coeffs = [x, y]
     a_rows = []
     b_rows = []
     corner_keys = ['R', 'G', 'P', 'B', 'Y', 'O']
@@ -159,16 +145,14 @@ def fit_hex_grid(empty_warped, params):
 
     a_mat = np.array(a_rows, dtype=np.float64)
     b_mat = np.array(b_rows, dtype=np.float64)
-    coeffs, _, _, _ = np.linalg.lstsq(a_mat, b_mat, rcond=None)  # shape (3, 2)
+    coeffs, _, _, _ = np.linalg.lstsq(a_mat, b_mat, rcond=None)
 
-    # Measure fit residuals on the 6 anchor corners
     predicted_anchors = a_mat @ coeffs
     residuals = np.linalg.norm(predicted_anchors - b_mat, axis=1)
 
-    # Basis vectors: step along +q is horizontal spacing dx; row step along (r=+1, q=-0.5) is dy
     dx = float(np.linalg.norm(coeffs[0]))
     dy = float(abs(coeffs[1, 1]))
-    hex_radius = dx / np.sqrt(3.0)             # circumradius of pointy-top hex
+    hex_radius = dx / np.sqrt(3.0)
     inner_radius = hex_radius * params.inner_mask_ratio
 
     centers = {}
@@ -212,83 +196,3 @@ def fit_hex_grid(empty_warped, params):
         'cell_pixels': cell_pixels,
     })
     return grid
-
-
-def draw_hex_grid_debug(warped_board, grid, show_inner_masks=True, show_ids=True, label_text=''):
-    """Overlay the 91 hex boundaries, shrunk inner masks, and cell numbers (1..85 + corners)."""
-    vis = warped_board.copy()
-
-    # Draw outer hex boundaries (cyan) and shrunk inner masks (green)
-    for cell_id, poly in grid['outer_polygons'].items():
-        color = (220, 210, 60) if isinstance(cell_id, int) else COLOR_BGR[cell_id]
-        thickness = 1 if isinstance(cell_id, int) else 3
-        cv.polylines(vis, [poly], isClosed=True, color=color, thickness=thickness, lineType=cv.LINE_AA)
-
-        if show_inner_masks:
-            in_poly = grid['inner_polygons'][cell_id]
-            in_col = (0, 230, 0) if isinstance(cell_id, int) else COLOR_BGR[cell_id]
-            cv.polylines(vis, [in_poly], isClosed=True, color=in_col, thickness=1, lineType=cv.LINE_AA)
-
-    # Mark measured printed corner centroids with small white crosshairs to visualize fit accuracy
-    for key, (mx, my) in grid['detected_corners'].items():
-        cv.drawMarker(
-            vis, (int(round(mx)), int(round(my))), (255, 255, 255),
-            markerType=cv.MARKER_CROSS, markerSize=14, thickness=2,
-        )
-
-    if show_ids:
-        for cell_id, (cx, cy) in grid['centers'].items():
-            text = str(cell_id)
-            font_scale = 0.55 if isinstance(cell_id, int) else 0.70
-            thickness = 2
-            (tw, th), _ = cv.getTextSize(text, cv.FONT_HERSHEY_SIMPLEX, font_scale, thickness)
-            tx = int(round(cx - tw * 0.5))
-            ty = int(round(cy + th * 0.5))
-            # Dark outline + crisp foreground so numbers stay readable on both white and dark cells
-            cv.putText(
-                vis, text, (tx, ty),
-                cv.FONT_HERSHEY_SIMPLEX, font_scale, (0, 0, 0), thickness + 2, cv.LINE_AA,
-            )
-            fg = (255, 255, 255) if isinstance(cell_id, int) else COLOR_BGR[cell_id]
-            cv.putText(
-                vis, text, (tx, ty),
-                cv.FONT_HERSHEY_SIMPLEX, font_scale, fg, thickness, cv.LINE_AA,
-            )
-
-    if label_text:
-        header = np.full((38, vis.shape[1], 3), 25, dtype=np.uint8)
-        cv.putText(
-            header, label_text, (14, 26),
-            cv.FONT_HERSHEY_SIMPLEX, 0.72, (255, 255, 255), 2, cv.LINE_AA,
-        )
-        vis = np.vstack([header, vis])
-    return vis
-
-
-def render_label_mask_debug(grid):
-    """Render the 2D shrunk label_mask as a readable color image showing cells and safety gaps."""
-    mask = grid['label_mask']
-    size = mask.shape[0]
-    vis = np.full((size, size, 3), 20, dtype=np.uint8)
-
-    # Color playable cells in a gentle alternating palette so gaps between cells stand out clearly
-    for cell_id in grid['playable_ids']:
-        q, r = grid['id_to_coord'][cell_id]
-        palette_idx = (q - r) % 3
-        palette = [(70, 130, 180), (90, 170, 120), (160, 120, 90)]
-        vis[mask == cell_id] = palette[palette_idx]
-
-    for key, mask_val in PRINTED_MASK_IDS.items():
-        vis[mask == mask_val] = COLOR_BGR[key]
-
-    # Draw outer hex borders thinly so the safety buffer around each inner hex is obvious
-    for cell_id, poly in grid['outer_polygons'].items():
-        cv.polylines(vis, [poly], isClosed=True, color=(190, 190, 190), thickness=1, lineType=cv.LINE_AA)
-        cx, cy = grid['centers'][cell_id]
-        text = str(cell_id)
-        (tw, th), _ = cv.getTextSize(text, cv.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-        cv.putText(
-            vis, text, (int(cx - tw * 0.5), int(cy + th * 0.5)),
-            cv.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv.LINE_AA,
-        )
-    return vis

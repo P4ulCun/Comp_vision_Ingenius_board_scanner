@@ -5,9 +5,8 @@ import numpy as np
 def compute_cell_occupancy_scores(warped_board, grid, params):
     """Compute per-cell occupancy score (1..85) as fraction of non-white pixels in inner hex mask.
 
-    Empty board cells are bright and unsaturated (white/pale blue-white). Placed tiles are black
-    hexagons (low V) with colored symbols (high S), so (V < occ_v_thresh) | (S > occ_s_thresh)
-    separates occupied from empty cells cleanly even under top-right glare.
+    Empty board cells are bright and unsaturated. Placed tiles are black hexagons (low V) with
+    colored symbols (high S), so (V < occ_v_thresh) | (S > occ_s_thresh) cleanly separates them.
     """
     hsv = cv.cvtColor(warped_board, cv.COLOR_BGR2HSV)
     gray = cv.cvtColor(warped_board, cv.COLOR_BGR2GRAY)
@@ -32,8 +31,7 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
     """Find the newly placed adjacent pair (pos1, pos2) with pos1 < pos2.
 
     Among all adjacent playable pairs not yet occupied in occupied_prev, pick the pair maximizing
-    pair_score = min(score[a], score[b]) + 0.5 * (score[a] + score[b]), so both cells must show
-    strong occupancy evidence.
+    pair_score = min(score[a], score[b]) + 0.5 * (score[a] + score[b]).
     """
     candidates = []
     for cell_a in grid['playable_ids']:
@@ -57,7 +55,6 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
     pos1, pos2 = best[1], best[2]
     pair_margin = float(best[0] - second[0])
 
-    # Cell-level margin on currently free cells: lowest of the chosen pair vs highest other free cell
     chosen_min = float(min(best[3], best[4]))
     other_free_scores = [
         sc for cid, sc in scores.items()
@@ -66,13 +63,8 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
     other_free_max = float(max(other_free_scores)) if other_free_scores else 0.0
     cell_margin = chosen_min - other_free_max
 
-    # Sanity checks
     detected_set = classify_occupied_cells(scores, params)
     expected_set = set(occupied_prev) | {pos1, pos2}
-    count_ok = (len(detected_set) == len(expected_set))
-    exact_set_ok = (detected_set == expected_set)
-
-    # First move in Ingenious must touch a printed corner symbol (diagnostic only)
     touches_printed = any(
         not isinstance(nb, int)
         for nb in (grid['neighbors'][pos1] + grid['neighbors'][pos2])
@@ -89,53 +81,8 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
         'cell_margin': cell_margin,
         'detected_count': len(detected_set),
         'expected_count': len(expected_set),
-        'count_ok': count_ok,
-        'exact_set_ok': exact_set_ok,
+        'count_ok': (len(detected_set) == len(expected_set)),
+        'exact_set_ok': (detected_set == expected_set),
         'touches_printed': touches_printed if move_idx == 1 else True,
     }
     return (pos1, pos2), info
-
-
-def draw_occupancy_debug(warped_board, grid, scores, occupied_prev, new_pair, gt_pair=None, label_text=''):
-    """Draw previous occupied cells (cyan), newly detected pair (bright yellow/red), and cell scores."""
-    vis = warped_board.copy()
-
-    # Previous occupied cells: thin cyan outline
-    for cid in occupied_prev:
-        cv.polylines(
-            vis, [grid['outer_polygons'][cid]], isClosed=True,
-            color=(255, 220, 40), thickness=2, lineType=cv.LINE_AA,
-        )
-
-    # Newly detected 2-cell piece: thick green if matching GT (or no GT), red if mismatch
-    is_match = (gt_pair is None) or (tuple(sorted(new_pair)) == tuple(sorted(gt_pair)))
-    new_color = (0, 255, 0) if is_match else (0, 0, 255)
-    for cid in new_pair:
-        cv.polylines(
-            vis, [grid['outer_polygons'][cid]], isClosed=True,
-            color=new_color, thickness=5, lineType=cv.LINE_AA,
-        )
-        cx, cy = grid['centers'][cid]
-        txt = '%d (%.2f)' % (cid, scores[cid])
-        (tw, th), _ = cv.getTextSize(txt, cv.FONT_HERSHEY_SIMPLEX, 0.55, 2)
-        tx = int(round(cx - tw * 0.5))
-        ty = int(round(cy - grid['hex_radius'] - 6))
-        cv.putText(vis, txt, (tx, ty), cv.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 4, cv.LINE_AA)
-        cv.putText(vis, txt, (tx, ty), cv.FONT_HERSHEY_SIMPLEX, 0.55, new_color, 2, cv.LINE_AA)
-
-    # If GT disagrees, also draw GT cells in magenta
-    if not is_match and gt_pair is not None:
-        for cid in gt_pair:
-            cv.polylines(
-                vis, [grid['inner_polygons'][cid]], isClosed=True,
-                color=(255, 0, 255), thickness=4, lineType=cv.LINE_AA,
-            )
-
-    if label_text:
-        header = np.full((38, vis.shape[1], 3), 25, dtype=np.uint8)
-        cv.putText(
-            header, label_text, (14, 26),
-            cv.FONT_HERSHEY_SIMPLEX, 0.70, (255, 255, 255), 2, cv.LINE_AA,
-        )
-        vis = np.vstack([header, vis])
-    return vis

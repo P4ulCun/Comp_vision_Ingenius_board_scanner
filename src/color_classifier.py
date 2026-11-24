@@ -3,7 +3,6 @@ import cv2 as cv
 import numpy as np
 
 from board_extraction import extract_board
-from hex_grid import COLOR_BGR
 from utils import list_game_images, load_move_ground_truth
 
 
@@ -160,8 +159,7 @@ def classify_cell_color(warped_board, cell_id, grid, templates, params):
     )
 
     colors = params.color_order
-    best_idx = int(np.argmax(fused_scores))
-    pred_color = colors[best_idx]
+    pred_color = colors[int(np.argmax(fused_scores))]
     pred_hsv = colors[int(np.argmax(hsv_scores))]
     pred_shape = colors[int(np.argmax(shape_scores))]
 
@@ -189,38 +187,3 @@ def classify_cell_color(warped_board, cell_id, grid, templates, params):
         'match_offset': offsets[pred_color],
     }
     return pred_color, info
-
-
-def draw_piece_classification_debug(warped_board, grid, occupied_prev, pred_segments, gt_segments=None, label_text=''):
-    """Highlight the newly placed pair with predicted colors and mark any mismatch in red."""
-    vis = warped_board.copy()
-    for cid in occupied_prev:
-        cv.polylines(
-            vis, [grid['outer_polygons'][cid]], isClosed=True,
-            color=(170, 170, 170), thickness=2, lineType=cv.LINE_AA,
-        )
-
-    gt_map = dict(gt_segments) if gt_segments is not None else None
-    for cid, col in pred_segments:
-        ok = (gt_map is None) or (gt_map.get(cid) == col)
-        border_col = COLOR_BGR[col] if ok else (0, 0, 255)
-        cv.polylines(
-            vis, [grid['outer_polygons'][cid]], isClosed=True,
-            color=border_col, thickness=5, lineType=cv.LINE_AA,
-        )
-        cx, cy = grid['centers'][cid]
-        txt = '%d:%s' % (cid, col) if ok else '%d:%s(GT:%s)' % (cid, col, gt_map.get(cid, '?'))
-        (tw, _), _ = cv.getTextSize(txt, cv.FONT_HERSHEY_SIMPLEX, 0.62, 2)
-        tx = int(round(cx - tw * 0.5))
-        ty = int(round(cy - grid['hex_radius'] - 6))
-        cv.putText(vis, txt, (tx, ty), cv.FONT_HERSHEY_SIMPLEX, 0.62, (0, 0, 0), 4, cv.LINE_AA)
-        cv.putText(vis, txt, (tx, ty), cv.FONT_HERSHEY_SIMPLEX, 0.62, border_col, 2, cv.LINE_AA)
-
-    if label_text:
-        header = np.full((38, vis.shape[1], 3), 25, dtype=np.uint8)
-        cv.putText(
-            header, label_text, (14, 26),
-            cv.FONT_HERSHEY_SIMPLEX, 0.70, (255, 255, 255), 2, cv.LINE_AA,
-        )
-        vis = np.vstack([header, vis])
-    return vis

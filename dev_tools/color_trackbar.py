@@ -1,8 +1,8 @@
 """Interactive HSV trackbar tool (Lab 7 style) for exploring symbol colors on a warped board.
 
 Usage:
-    .\.venv\Scripts\python.exe src\color_trackbar.py
-    .\.venv\Scripts\python.exe src\color_trackbar.py --image antrenare/table-joc/3_20.jpg
+    python dev_tools/color_trackbar.py
+    python dev_tools/color_trackbar.py --image antrenare/table-joc/3_20.jpg
 
 Controls:
     1-6 : load starter HSV presets (1=R, 2=G, 3=O, 4=B, 5=Y, 6=P)
@@ -17,15 +17,16 @@ import sys
 import cv2 as cv
 import numpy as np
 
-SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC_DIR = os.path.join(ROOT_DIR, 'src')
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
 from parameters import Parameters
 from board_extraction import extract_board
+from color_classifier import hsv_mask_with_wrap
 
 
-# Starter HSV ranges (OpenCV H in 0..179, S/V in 0..255); note Red wraps around 0/179 (LH > UH)
 STARTER_PRESETS = {
     ord('1'): ('R (red)',    (164, 60, 90),  (5,   255, 255)),
     ord('2'): ('G (green)',  (41,  55, 110), (75,  255, 255)),
@@ -34,17 +35,6 @@ STARTER_PRESETS = {
     ord('5'): ('Y (yellow)', (24,  65, 130), (40,  255, 255)),
     ord('6'): ('P (purple)', (135, 50, 90),  (163, 255, 255)),
 }
-
-
-def hsv_mask_with_wrap(frame_hsv, low, high):
-    """Apply cv.inRange, automatically supporting Hue wrap-around when low[0] > high[0] (e.g. Red)."""
-    lh, ls, lv = low
-    uh, us, uv = high
-    if lh <= uh:
-        return cv.inRange(frame_hsv, np.array([lh, ls, lv]), np.array([uh, us, uv]))
-    mask_hi = cv.inRange(frame_hsv, np.array([lh, ls, lv]), np.array([179, us, uv]))
-    mask_lo = cv.inRange(frame_hsv, np.array([0, ls, lv]), np.array([uh, us, uv]))
-    return cv.bitwise_or(mask_hi, mask_lo)
 
 
 def run_color_trackbar(warped_board, display_size=540, title_tag=''):
@@ -76,7 +66,7 @@ def run_color_trackbar(warped_board, display_size=540, title_tag=''):
         cv.setTrackbarPos('UV', ctrl_win, high[2])
 
     print('Controls: 1=R, 2=G, 3=O, 4=B, 5=Y, 6=P | r=reset | p=print values | q/ESC=quit')
-    print('Tip: Set LH > UH (e.g. LH=162, UH=10) to wrap around Hue 0/179 for Red.')
+    print('Tip: Set LH > UH (e.g. LH=164, UH=5) to wrap around Hue 0/179 for Red.')
 
     while True:
         lh = cv.getTrackbarPos('LH', ctrl_win)
@@ -112,7 +102,6 @@ def run_color_trackbar(warped_board, display_size=540, title_tag=''):
             set_sliders(lo, hi)
             print('Loaded preset %s: low=%s high=%s' % (name, lo, hi))
 
-        # Exit cleanly if the user clicked the window X button
         if cv.getWindowProperty(view_win, cv.WND_PROP_VISIBLE) < 1:
             break
 

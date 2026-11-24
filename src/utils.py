@@ -1,15 +1,5 @@
 import os
 import re
-import cv2 as cv
-
-
-def show_image(title, image, scale=0.3):
-    """Display an image resized by scale and wait for a key press (Lab 6 helper)."""
-    if scale != 1.0:
-        image = cv.resize(image, (0, 0), fx=scale, fy=scale)
-    cv.imshow(title, image)
-    cv.waitKey(0)
-    cv.destroyAllWindows()
 
 
 def list_game_images(board_dir):
@@ -57,7 +47,6 @@ def load_scoreboard_mapping(txt_path):
 def write_move_prediction(txt_path, segments, score_tokens):
     """Write a move prediction file in the exact format required by evalueaza_solutie.py."""
     os.makedirs(os.path.dirname(txt_path), exist_ok=True)
-    # Positions are always ordered ascending
     ordered = sorted(segments, key=lambda item: item[0])
     score_line = ' '.join(score_tokens)
     content = '%d %s\n%d %s\n%s' % (

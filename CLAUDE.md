@@ -29,7 +29,8 @@ The solution must be explainable at the oral exam → keep it simple, classical 
 ## Repo layout
 - `antrenare/` train (images + GT), `evaluare/fake_test/` held-out game with GT in `evaluare/fisiere_solutie/fake-test-ground-truth/`, `testare/` empty until 2 Dec. **Never modify data folders.**
 - `laboratoare/` course labs: style reference. Lab 6 (Sudoku) = main inspiration: warp board → fixed grid → per-cell classification.
-- `src/` our code: `parameters.py`, `run_project.py`, small modules, `debug.ipynb`. All files, folders, and function names in English.
+- `src/` pure solution code (only `opencv-python` + `numpy`, no debug drawing/plots): `parameters.py`, `run_project.py`, core modules, `templates/`.
+- `dev_tools/` visual debugging helpers: `visuals.py`, `run_diagnostics.py`, `color_trackbar.py`, `debug.ipynb` (saves overlays to `dev_tools/debug_output/`). All files, folders, and function names in English.
 
 ## Environment
 - `.venv` (Python 3.10): `.\.venv\Scripts\python.exe`. Libs: opencv-python, numpy, matplotlib, jupyter (see `requirements.txt`). Ask before adding any library.

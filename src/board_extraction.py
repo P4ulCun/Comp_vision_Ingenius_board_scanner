@@ -10,7 +10,6 @@ def segment_board_mask(image, params):
 
     k = params.morph_kernel_size
     kernel = cv.getStructuringElement(cv.MORPH_RECT, (k, k))
-    # Closing fills the cardboard border slots and any warm tile interiors; opening drops speckles
     mask = cv.morphologyEx(mask, cv.MORPH_CLOSE, kernel)
     mask = cv.morphologyEx(mask, cv.MORPH_OPEN, kernel)
     return mask
@@ -71,7 +70,6 @@ def find_board_corners(mask, params):
         sel = (proj > margin) & (proj < length - margin) & (perp < max_perp)
 
         if np.count_nonzero(sel) < 20:
-            # Fallback to the rough corner segment if an edge has too few inliers
             line = np.array([[unit[0]], [unit[1]], [p1[0]], [p1[1]]], dtype=np.float32)
         else:
             line = cv.fitLine(pts[sel], cv.DIST_HUBER, 0, 0.01, 0.01)
@@ -117,64 +115,3 @@ def extract_board(image, params):
     info['homography'] = homography
     info['mask'] = mask
     return warped, corners, info
-
-
-def compute_border_alignment_score(warped_board, ref_warped_board):
-    """Measure correlation on the 4 printed corner-emblem patches (invariant to placed pieces)."""
-    g1 = cv.cvtColor(warped_board, cv.COLOR_BGR2GRAY).astype(np.float32)
-    g2 = cv.cvtColor(ref_warped_board, cv.COLOR_BGR2GRAY).astype(np.float32)
-    s = warped_board.shape[0]
-    a, b = int(0.03 * s), int(0.18 * s)
-    c, d = int(0.82 * s), int(0.97 * s)
-
-    # Top-left, top-right, bottom-left, bottom-right emblem corners outside the hex grid
-    patches1 = [g1[a:b, a:b], g1[a:b, c:d], g1[c:d, a:b], g1[c:d, c:d]]
-    patches2 = [g2[a:b, a:b], g2[a:b, c:d], g2[c:d, a:b], g2[c:d, c:d]]
-    corrs = []
-    for p1, p2 in zip(patches1, patches2):
-        corrs.append(float(np.corrcoef(p1.ravel(), p2.ravel())[0, 1]))
-    return float(np.mean(corrs)), float(np.min(corrs))
-
-
-def draw_board_debug(image, corners, warped_board, label_text=''):
-    """Build a side-by-side debug image: original with detected quad | warped board with guides."""
-    # Crop vertically around the board region on the original so the board is easy to inspect
-    h, w = image.shape[:2]
-    vis_orig = image.copy()
-    pts_int = np.round(corners).astype(np.int32)
-    cv.polylines(vis_orig, [pts_int], isClosed=True, color=(0, 255, 0), thickness=6)
-
-    names = ['TL', 'TR', 'BR', 'BL']
-    for name, pt in zip(names, pts_int):
-        cv.circle(vis_orig, tuple(pt), 18, (0, 0, 255), -1)
-        cv.putText(
-            vis_orig, name, (pt[0] + 15, pt[1] - 15),
-            cv.FONT_HERSHEY_SIMPLEX, 1.5, (0, 255, 255), 3, cv.LINE_AA,
-        )
-
-    y_min = max(0, int(corners[:, 1].min()) - 180)
-    y_max = min(h, int(corners[:, 1].max()) + 180)
-    orig_crop = vis_orig[y_min:y_max, 0:w]
-
-    # Resize both halves to 600 px height for clean side-by-side viewing
-    target_h = 600
-    scale_orig = target_h / float(orig_crop.shape[0])
-    left = cv.resize(orig_crop, (int(orig_crop.shape[1] * scale_orig), target_h))
-
-    vis_warp = warped_board.copy()
-    s = vis_warp.shape[0]
-    # Draw subtle center crosshair and border frame to verify squareness and centering
-    cv.line(vis_warp, (s // 2, 0), (s // 2, s - 1), (0, 255, 0), 1)
-    cv.line(vis_warp, (0, s // 2), (s - 1, s // 2), (0, 255, 0), 1)
-    cv.rectangle(vis_warp, (2, 2), (s - 3, s - 3), (0, 255, 0), 2)
-    right = cv.resize(vis_warp, (target_h, target_h))
-
-    combined = np.hstack([left, right])
-    if label_text:
-        header = np.full((36, combined.shape[1], 3), 25, dtype=np.uint8)
-        cv.putText(
-            header, label_text, (12, 25),
-            cv.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv.LINE_AA,
-        )
-        combined = np.vstack([header, combined])
-    return combined

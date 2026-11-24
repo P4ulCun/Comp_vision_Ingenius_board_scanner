@@ -336,7 +336,7 @@ score[i] = float(np.mean(non_white[ys, xs]))</pre>
       dintr-un disc interior (rază <code>28 px</code>) care cad în intervalul <code>cv.inRange</code> corespunzător. Pentru Roșu (care
       traversează discontinuitatea <code>H = 0 / 179</code> în OpenCV), funcția <code>hsv_mask_with_wrap</code> reunește automat
       <code>[LH..179] ∪ [0..UH]</code>. Intervalele au fost verificate live cu unealta interactivă cu trackbar
-      <code>src/color_trackbar.py</code>; în special, ridicarea pragului pentru Albastru la <strong><code>LS = 67, LV = 130</code></strong>
+      <code>dev_tools/color_trackbar.py</code>; în special, ridicarea pragului pentru Albastru la <strong><code>LS = 67, LV = 130</code></strong>
       elimină atât fundalul albăstrui al celulelor goale cât și reflexiile plăcuțelor negre, reducând de ~10× pixelii fals-pozitivi pe
       piesele non-albastre (de la <code>6.8%</code> la <code>0.7%</code>).</li>
   <li><strong>Poarta T — Potrivire de șabloane grayscale (Laboratorul 6):</strong> din cele <code>2.100</code> celule ocupate etichetate
