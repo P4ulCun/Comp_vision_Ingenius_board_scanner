@@ -73,9 +73,9 @@ def evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=''):
 
     for game_id, moves in games.items():
         for move_idx, _ in moves:
-            tag = '%d_%02d' % (game_id, move_idx)
-            pred_path = os.path.join(pred_dir, tag + '.txt')
-            gt_path = os.path.join(gt_dir, tag + '.txt')
+            tag = f'{game_id}_{move_idx:02d}'
+            pred_path = os.path.join(pred_dir, f'{tag}.txt')
+            gt_path = os.path.join(gt_dir, f'{tag}.txt')
             total_moves += 1
 
             if not os.path.exists(pred_path):
@@ -95,8 +95,8 @@ def evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=''):
             if not ms:
                 failed_score.append(tag)
 
-        sb_pred = os.path.join(pred_dir, '%d_mapare_table_scor.txt' % game_id)
-        sb_gt = os.path.join(gt_dir, '%d_mapare_table_scor.txt' % game_id)
+        sb_pred = os.path.join(pred_dir, f'{game_id}_mapare_table_scor.txt')
+        sb_gt = os.path.join(gt_dir, f'{game_id}_mapare_table_scor.txt')
         if os.path.exists(sb_gt):
             if os.path.exists(sb_pred):
                 m, t, fails = compare_scoreboard_mapping_file(sb_pred, sb_gt)
@@ -107,27 +107,28 @@ def evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=''):
                 with open(sb_gt, 'rt', encoding='utf-8') as f:
                     n_lines = len(f.readlines())
                 sb_total += n_lines
-                failed_sb.append('game_%d_missing' % game_id)
+                failed_sb.append(f'game_{game_id}_missing')
 
     points = 0.03 * pos_ok + 0.01 * col_ok + 0.02 * score_ok + 0.02 * sb_ok
     max_points = 0.08 * total_moves
 
-    header = '[%s]' % split_name if split_name else '[eval]'
-    print('%s Positions:  %3d / %3d (%.1f%%)' % (header, pos_ok, total_moves, 100.0 * pos_ok / max(1, total_moves)))
-    print('%s Colors:     %3d / %3d (%.1f%%)' % (header, col_ok, total_moves, 100.0 * col_ok / max(1, total_moves)))
-    print('%s Move score: %3d / %3d (%.1f%%)' % (header, score_ok, total_moves, 100.0 * score_ok / max(1, total_moves)))
+    header = f'[{split_name}]' if split_name else '[eval]'
+    denom = max(1, total_moves)
+    print(f'{header} Positions:  {pos_ok:3d} / {total_moves:3d} ({100.0 * pos_ok / denom:.1f}%)')
+    print(f'{header} Colors:     {col_ok:3d} / {total_moves:3d} ({100.0 * col_ok / denom:.1f}%)')
+    print(f'{header} Move score: {score_ok:3d} / {total_moves:3d} ({100.0 * score_ok / denom:.1f}%)')
     if sb_total > 0:
-        print('%s Scoreboard: %3d / %3d (%.1f%%)' % (header, sb_ok, sb_total, 100.0 * sb_ok / sb_total))
-    print('%s Points:     %.2f / %.2f' % (header, points, max_points))
+        print(f'{header} Scoreboard: {sb_ok:3d} / {sb_total:3d} ({100.0 * sb_ok / sb_total:.1f}%)')
+    print(f'{header} Points:     {points:.2f} / {max_points:.2f}')
 
     if failed_pos:
-        print('%s Failed positions (%d): %s' % (header, len(failed_pos), ', '.join(failed_pos[:20])))
+        print(f"{header} Failed positions ({len(failed_pos)}): {', '.join(failed_pos[:20])}")
     if failed_col:
-        print('%s Failed colors (%d): %s' % (header, len(failed_col), ', '.join(failed_col[:20])))
+        print(f"{header} Failed colors ({len(failed_col)}): {', '.join(failed_col[:20])}")
     if failed_score:
-        print('%s Failed move scores (%d): %s' % (header, len(failed_score), ', '.join(failed_score[:20])))
+        print(f"{header} Failed move scores ({len(failed_score)}): {', '.join(failed_score[:20])}")
     if failed_sb:
-        print('%s Failed scoreboards (%d): %s' % (header, len(failed_sb), ', '.join(failed_sb[:20])))
+        print(f"{header} Failed scoreboards ({len(failed_sb)}): {', '.join(failed_sb[:20])}")
 
     return {
         'total_moves': total_moves,

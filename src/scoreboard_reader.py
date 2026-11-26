@@ -38,14 +38,14 @@ def detect_scoreboard_grid(empty_sb_warped, params):
     col_profile = np.mean(gray[40:h - 80, :] > params.sb_line_gray_thresh, axis=0)
     x_lines = _find_grid_line_peaks(col_profile, params.sb_line_min_ratio)
     if len(x_lines) != 7:
-        raise RuntimeError('Expected 7 vertical scoreboard lines, found %d: %s' % (len(x_lines), x_lines))
+        raise RuntimeError(f'Expected 7 vertical scoreboard lines, found {len(x_lines)}: {x_lines}')
 
     x0, x1 = int(x_lines[0]) + 5, int(x_lines[-1]) - 5
     row_profile = np.mean(gray[:, x0:x1] > params.sb_line_gray_thresh, axis=1)
     y_all = _find_grid_line_peaks(row_profile, params.sb_line_min_ratio)
     y_lines = [y for y in y_all if 15.0 < y < (h - 50.0)]
     if len(y_lines) != 20:
-        raise RuntimeError('Expected 20 horizontal scoreboard lines, found %d: %s' % (len(y_lines), y_lines))
+        raise RuntimeError(f'Expected 20 horizontal scoreboard lines, found {len(y_lines)}: {y_lines}')
 
     # Row 0 (top) = score 18; row 18 (bottom) = score 0
     cell_boxes = {}
@@ -159,11 +159,14 @@ def index_scoreboard_pool(score_dir, sb_grid, params, keep_warped=False):
 
 
 def match_scoreboard_image(cum_vector, pool_index):
-    """Match a cumulative (R, G, O, B, Y, P) score vector to a filename in pool_index."""
     v2f = pool_index['vector_to_files']
     if cum_vector in v2f:
         return v2f[cum_vector][0], True, 0
 
+    # fallback
+    # if there was an error in the detection of a piece and that leads to a false score, 
+    # this tries to find the closest matched score board via L1 distance
+    # this never happend in testing
     target = np.array(cum_vector, dtype=np.int32)
     best_dist = 999
     best_file = None

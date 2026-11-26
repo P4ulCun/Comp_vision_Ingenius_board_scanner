@@ -1,0 +1,135 @@
+    In board_extraction.py:
+ still dont understant where and how to explain b - r > 4 and the 15 x 15 kernel
+
+ 
+
+    BOARD EXTRACTION:
+
+segment_board_mask() builds a binary black-and-white silhouette of the board
+After MORPH_CLOSE (15×15): fills in the dashed edge slots and tiny gaps so the board's 
+border is solid white.
+Final mask after MORPH_OPEN (15×15): removes any stray white speckles on the table.
+
+we use morph so detection is way more precise even in worse photo taking conditions.
+for our purposes is really optional, it is just another layer of protection.
+
+Trace the board's outer perimeter:
+cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE) extracts the outer boundary 
+of every white region in mask.
+We use CHAIN_APPROX_NONE (keeps every pixel along the border
+
+Find 4 rough corners
+x + y (s): smallest at TL, largest at BR.  
+y - x (d = np.diff): smallest at TR (big x, small y), largest at BL (small x, big y).
+
+so all that mess in 58-77, esencially get a box of width = proj, the edge trim 76%, 
+removes the rounded corners and height = perp, the up n down corner bend from the warp -3%.
+inside this box we should have our pretty straight line. 
+
+Now with fitLine we try and find that straight line in all the pixels in this box.
+we use DIST_HUBER to fit the line, basically like a regression with the parameters taken
+from openCV documentation.
+ 
+then we use this line as our edge. We intersect all our edges to get our true points.
+
+margin and perp retio's are taken from trail and error and agent findings from the dataset.
+
+Intersect the 4 lines for sub-pixel corners
+
+then we warp the image on our canvas  with perspective transform
+
+
+    HEX GRID:
+
+build axial grid, id -> coord
+
+detect 6 corner pieces -> convert image grayscale -> extract masc so we have the dark pieces only
+run morph_close to clear lines from purple and blue
+
+go through contours, when you find one the approxiamte size of a hex calculate the centroid,
+center and be sure it's on the playable area. that is a point voila!
+
+why use moments instead of a bounding box? if it has imperfections or other camera noise, 
+moments give an average value which is safer.
+
+sort hexagons via coords.
+
+
+then we do maths to find out the q and r coors from relative pixel coord of centroids
+usign afine matrix math A * coef = B, where A = (q, r) and B are centroid coords.
+coeffs here mean the number of pixels necessary for a _1 in q, r, and coeff[2] (last) is (0, 0)
+
+
+deci avem distanta dintre centrele hexagoanelor x = coeffs[0], y = coeffs[1], radius 
+
+acum putem map-a fiecare hex coord pe un pixel dar retin si cashe uiesc pixelii din hexagon
+for fast lookup pentru cand vin noi piese pe tabla.
+
+
+    TEMPLATE CREATION:
+
+take all train games, take ground truth for pieces, ma intereseaza culoarea.
+
+take a patch of the symbol, using the centroids we already know.
+make a big scaning rectangle and have a smaller circle, the size of a symbol.
+scan for the brightest pixels on screen and find true centroid, cut out a 45x45 template.
+
+average out all samples from a color and we have the final template done.
+
+
+    CALIBRATE THE SCORE BOARD:
+
+analogue to the board extraction, take black and white masc of the board, find the true corners
+extract board via warping the image
+
+COME BACK TO CALIBRATING SCORE BOARD
+
+
+    RUNNING ON DATASETS (the main loop):
+
+Index the score tables for fast lookup later.
+
+for each game:
+we create the matrix associated with the hexagon board (image here).
+we create player scores.
+
+extract board
+calculam scoruri pentru fiecare hexagon daca e ocupat sau nu (cat alb contine)
+si trecem prin toate haxagoanele care nu au fost ocupate deja si verificam vecinii din viitor
+sa evitam duplicate daca este un hexagon ne mai jucat si maximizam functia 
+pair_score = min(sa, sb) + 0.5 * (sa + sb)
+
+candidatul cu scorul cel mai mare castiga si inseamna ca piesa aia este cea noua detectata.
+
+we use this function to prevent false positives created by high scores given for shadows or
+other artifacts.
+so it's a much more honest estimate and really congratulates higher scores for both pieces
+in a pair.
+
+then we have to classify class color
+we take a rectangle patch on the hexagon
+
+and we check for HSV colors HAVE TO CHECK THIS AGAIN, AM TOO TIRED
+we score for every color, mean for hsc values. get the max score
+we score for every shape template. dau slide la template pe to patchul, daca am o corelatie 
+bum imi da scor, iau scorul cel mai mare
+
+cum dau compute la cele 2 gates? cu scoruri diferite? le 'normalizez' cu acest z score, ce
+se foloseste de deviatia standard pentru a avea aceasi scala la ambele gate uri si a avea 
+un scor onest
+
+de ce luam in considerare mai mult hsv? pentru ca diferentiaza mai bine clasele de culori, 
+insa are niste probleme la nuantele apropiate, acolo intervine forma, care este mai diferita
+la aceste culori apropiate si boom -> acuratete mai mare. am ales acel procentaj pentru ca
+da fit in zona safe pe care am testat-o.
+
+urmeaza scoring dupa reguli ingenious si dupa plasezi piesa pe tabla
+updatam scorul player ului curent
+
+gasim tabla de score matching in pozele date si cashe uite mai devreme
+
+
+
+
+
+

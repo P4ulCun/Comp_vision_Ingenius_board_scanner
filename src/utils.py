@@ -49,10 +49,10 @@ def write_move_prediction(txt_path, segments, score_tokens):
     os.makedirs(os.path.dirname(txt_path), exist_ok=True)
     ordered = sorted(segments, key=lambda item: item[0])
     score_line = ' '.join(score_tokens)
-    content = '%d %s\n%d %s\n%s' % (
-        ordered[0][0], ordered[0][1],
-        ordered[1][0], ordered[1][1],
-        score_line,
+    content = (
+        f'{ordered[0][0]} {ordered[0][1]}\n'
+        f'{ordered[1][0]} {ordered[1][1]}\n'
+        f'{score_line}'
     )
     with open(txt_path, 'wt', encoding='utf-8') as f:
         f.write(content)
@@ -63,4 +63,4 @@ def write_scoreboard_mapping(txt_path, pairs):
     os.makedirs(os.path.dirname(txt_path), exist_ok=True)
     with open(txt_path, 'wt', encoding='utf-8') as f:
         for move_jpg, score_jpg in pairs:
-            f.write('%s\t%s\n' % (move_jpg, score_jpg))
+            f.write(f'{move_jpg}\t{score_jpg}\n')

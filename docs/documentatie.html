@@ -352,7 +352,7 @@ score[i] = float(np.mean(non_white[ys, xs]))</pre>
       (<em>z-score</em>) fiecare vector de 6 scoruri și le combinăm liniar:</li>
 </ul>
 
-<pre>fused_scores = 0.65 * zscore(hsv_scores) + 0.35 * zscore(shape_scores)
+<pre>fused_scores = 0.67 * zscore(hsv_scores) + 0.33 * zscore(shape_scores)
 pred_color = color_order[int(np.argmax(fused_scores))]</pre>
 
 <div class="two-col" style="margin-top: 4px;">

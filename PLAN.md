@@ -23,7 +23,7 @@ flowchart LR
   - Verified by eye (`dx=67.00 px`, 6-corner fit max err `0.37 px`, `100/100` + `20/20` GT adjacency valid).
 - [x] **1.3 Occupancy** (`src/occupancy.py`): per cell, non-white pixel ratio `(V < 140) | (S > 75)` inside the 70% inner hex mask (threshold `0.25`). Gap `0.507` across 10,200 cells (`emp_max=0.049`, `occ_min=0.555`).
 - [x] **1.4 New piece** (`src/occupancy.py`): among free adjacent pairs, maximize `min(s_a, s_b) + 0.5*(s_a + s_b)`. Result: `100/100` train (`min margin 0.550`), `20/20` fake_test (`min margin 0.610`), `120/120` exact occupancy sets.
-- [x] **1.5 Color** (`src/color_classifier.py`): double-gate **`A + T`** — Gate 1 = Lab 7 HSV `cv.inRange` pixel ratio (with live-tuned `B: LS=67, LV=130`, Red Hue wrap), Gate 2 = Lab 6 `cv.matchTemplate` using 6 averaged re-centered `45×45` grayscale templates saved in `src/templates/`. Z-score fusion (`0.65 A + 0.35 T`) + group-agreement alarm.
+- [x] **1.5 Color** (`src/color_classifier.py`): double-gate **`A + T`** — Gate 1 = Lab 7 HSV `cv.inRange` pixel ratio (with live-tuned `B: LS=67, LV=130`, Red Hue wrap), Gate 2 = Lab 6 `cv.matchTemplate` using 6 averaged re-centered `45×45` grayscale templates saved in `src/templates/`. Z-score fusion (`0.67 A + 0.33 T`) + group-agreement alarm.
 - [x] **1.6 Validate**: `train` **100/100** moves (`2100/2100` occ cells, `min fused_margin 1.49`, `200/200` gate agree), held-out `fake_test` **20/20** moves (`420/420` occ cells, `min fused_margin 1.59`, `40/40` gate agree). Verified by eye.
 
 ## Part 2 — Scoring

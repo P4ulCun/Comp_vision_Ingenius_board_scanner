@@ -1,3 +1,4 @@
+import sys
 import cv2 as cv
 import numpy as np
 
@@ -49,10 +50,10 @@ def find_board_corners(mask, params):
 
     pts = largest.squeeze().astype(np.float32)
     edges = [
-        (rough_corners[0], rough_corners[1]),  # top
-        (rough_corners[1], rough_corners[2]),  # right
-        (rough_corners[2], rough_corners[3]),  # bottom
-        (rough_corners[3], rough_corners[0]),  # left
+        (rough_corners[0], rough_corners[1]), # top
+        (rough_corners[1], rough_corners[2]), # right
+        (rough_corners[2], rough_corners[3]), # bottom
+        (rough_corners[3], rough_corners[0]), # left
     ]
 
     lines = []
@@ -60,19 +61,24 @@ def find_board_corners(mask, params):
     for p1, p2 in edges:
         vec = p2 - p1
         length = float(np.linalg.norm(vec))
-        unit = vec / max(length, 1e-6)
-        margin = params.edge_trim_ratio * length
-        max_perp = params.edge_perp_ratio * length
+        if length == 0:
+            raise RuntimeError('Degenerate board edge with zero length.')
+        unit = vec / length
+        margin = params.edge_trim_ratio * length # width of the box
+        max_perp = params.edge_perp_ratio * length # height of the box
 
-        rel = pts - p1
-        proj = rel @ unit
-        perp = np.abs(rel[:, 0] * (-unit[1]) + rel[:, 1] * unit[0])
+        rel = pts - p1 # shift origin to p1
+        proj = np.matmul(rel, unit) # projection along the edge
+        # in selection, keep points that are in that margin threshold
+        perp = np.abs(rel[:, 0] * (-unit[1]) + rel[:, 1] * unit[0]) # perpendicular distance
+        # -unit[1], unit[0] is perpendicular vector to unit
+        # in selection, keep points that are within max_perp threshold
         sel = (proj > margin) & (proj < length - margin) & (perp < max_perp)
 
-        if np.count_nonzero(sel) < 20:
-            line = np.array([[unit[0]], [unit[1]], [p1[0]], [p1[1]]], dtype=np.float32)
+        if np.count_nonzero(sel) < 67: # fallback
+            line = np.array([[unit[0]], [unit[1]], [p1[0]], [p1[1]]], dtype=np.float32) # just a line from p1
         else:
-            line = cv.fitLine(pts[sel], cv.DIST_HUBER, 0, 0.01, 0.01)
+            line = cv.fitLine(pts[sel], cv.DIST_HUBER, 0, 0.01, 0.01) # builds new line from points inside the box
         lines.append(line)
         inlier_counts.append(int(np.count_nonzero(sel)))
 
@@ -87,7 +93,8 @@ def find_board_corners(mask, params):
     bot_w = float(np.linalg.norm(br - bl))
     left_h = float(np.linalg.norm(bl - tl))
     right_h = float(np.linalg.norm(br - tr))
-    aspect_ratio = ((top_w + bot_w) * 0.5) / max((left_h + right_h) * 0.5, 1e-6)
+    avg_h = (left_h + right_h) * 0.5
+    aspect_ratio = ((top_w + bot_w) * 0.5) / avg_h if avg_h > 0 else 0.0
 
     info = {
         'area': area,

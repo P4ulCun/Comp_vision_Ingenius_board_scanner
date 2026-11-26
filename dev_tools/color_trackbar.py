@@ -43,7 +43,7 @@ def run_color_trackbar(warped_board, display_size=540, title_tag=''):
     frame_hsv = cv.cvtColor(frame, cv.COLOR_BGR2HSV)
 
     ctrl_win = 'HSV Trackbar (1-6 presets, p=print, r=reset, q=quit)'
-    view_win = 'Original | Mask | Filtered %s' % title_tag
+    view_win = f'Original | Mask | Filtered {title_tag}'
     cv.namedWindow(ctrl_win, cv.WINDOW_NORMAL)
     cv.resizeWindow(ctrl_win, 460, 280)
 
@@ -83,9 +83,8 @@ def run_color_trackbar(warped_board, display_size=540, title_tag=''):
         combined = np.hstack([frame, mask_bgr, res])
         bar = np.full((34, combined.shape[1], 3), 25, dtype=np.uint8)
         wrap_txt = ' [WRAP]' if lh > uh else ''
-        info = 'LOW=(%d, %d, %d)  HIGH=(%d, %d, %d)%s  |  matched=%.1f%%' % (
-            lh, ls, lv, uh, us, uv, wrap_txt, 100.0 * float(np.mean(mask > 0))
-        )
+        matched_pct = 100.0 * float(np.mean(mask > 0))
+        info = f'LOW=({lh}, {ls}, {lv})  HIGH=({uh}, {us}, {uv}){wrap_txt}  |  matched={matched_pct:.1f}%'
         cv.putText(bar, info, (12, 24), cv.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2, cv.LINE_AA)
         cv.imshow(view_win, np.vstack([bar, combined]))
 
@@ -96,11 +95,11 @@ def run_color_trackbar(warped_board, display_size=540, title_tag=''):
             set_sliders((0, 0, 0), (179, 255, 255))
             print('Reset sliders to full range.')
         elif key == ord('p'):
-            print('low = (%d, %d, %d), high = (%d, %d, %d)%s' % (lh, ls, lv, uh, us, uv, wrap_txt))
+            print(f'low = ({lh}, {ls}, {lv}), high = ({uh}, {us}, {uv}){wrap_txt}')
         elif key in STARTER_PRESETS:
             name, lo, hi = STARTER_PRESETS[key]
             set_sliders(lo, hi)
-            print('Loaded preset %s: low=%s high=%s' % (name, lo, hi))
+            print(f'Loaded preset {name}: low={lo} high={hi}')
 
         if cv.getWindowProperty(view_win, cv.WND_PROP_VISIBLE) < 1:
             break
@@ -125,10 +124,10 @@ def main():
         img_path = os.path.join(params.project_root, args.image)
     img = cv.imread(img_path)
     if img is None:
-        raise FileNotFoundError('Could not load image: %s' % args.image)
+        raise FileNotFoundError(f'Could not load image: {args.image}')
 
     warped, _, _ = extract_board(img, params)
-    run_color_trackbar(warped, display_size=args.size, title_tag='[%s]' % os.path.basename(img_path))
+    run_color_trackbar(warped, display_size=args.size, title_tag=f'[{os.path.basename(img_path)}]')
 
 
 if __name__ == '__main__':

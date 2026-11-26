@@ -16,7 +16,6 @@ def create_initial_board_matrix(radius=5):
 
 
 def score_segment(board, cell_id, color, grid, radius=5):
-    """Count consecutive same-color cells along all 6 straight hex directions from cell_id."""
     side = board.shape[0]
     q0, r0 = grid['id_to_coord'][cell_id]
     points = 0
@@ -33,24 +32,18 @@ def score_segment(board, cell_id, color, grid, radius=5):
 
 
 def format_score_tokens(points_by_color, color_order):
-    """Format non-zero move points as ['kC', ...] in R G O B Y P order, or ['-'] for 0 points."""
-    tokens = ['%d%s' % (points_by_color[c], c) for c in color_order if points_by_color.get(c, 0) > 0]
+    """Format in R G O B Y P order, or ['-'] for 0 points."""
+    tokens = [f'{points_by_color[c]}{c}' for c in color_order if points_by_color.get(c, 0) > 0]
     return tokens if tokens else ['-']
 
 
 def apply_move_and_score(board, segments, grid, color_order, radius=5):
-    """Score both segments against the pre-move board, then place both segments onto the board.
-
-    Scoring both segments before mutating the board guarantees the two halves of the newly placed
-    tile never contribute points to each other (Ingenious rule).
-    """
+    # Score both segments against the pre-move board, then place both segments onto the board. so no extra counting
     points_by_color = {c: 0 for c in color_order}
 
-    # 1. Score both segments against the board state BEFORE this move
     for cell_id, color in segments:
         points_by_color[color] += score_segment(board, cell_id, color, grid, radius=radius)
 
-    # 2. Commit both segments to the board matrix
     for cell_id, color in segments:
         q, r = grid['id_to_coord'][cell_id]
         board[r + radius, q + radius] = color

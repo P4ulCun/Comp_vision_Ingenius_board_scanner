@@ -53,6 +53,8 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
     second = candidates[1] if len(candidates) > 1 else (0.0, -1, -1, 0.0, 0.0)
 
     pos1, pos2 = best[1], best[2]
+
+    # diagnostics 
     pair_margin = float(best[0] - second[0])
 
     chosen_min = float(min(best[3], best[4]))
@@ -69,6 +71,7 @@ def detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=Non
         not isinstance(nb, int)
         for nb in (grid['neighbors'][pos1] + grid['neighbors'][pos2])
     )
+    # end of diagnostics
 
     info = {
         'pair_score': float(best[0]),

@@ -79,7 +79,7 @@ def run_board_diagnostics(params, splits=('train', 'fake_test')):
         split_corrs, split_min_corrs, split_aspects, split_corners, warnings = [], [], [], [], []
         for game_id, moves in list_game_images(board_dir).items():
             for move_idx, img_path in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
+                tag = f'{game_id}_{move_idx:02d}'
                 img = cv.imread(img_path)
                 warped, corners, info = extract_board(img, params)
                 mean_corr, min_corr = compute_border_alignment_score(warped, ref_warped)
@@ -99,28 +99,26 @@ def run_board_diagnostics(params, splits=('train', 'fake_test')):
                     'mean_corr': mean_corr, 'min_corr': min_corr,
                     'aspect': info['aspect_ratio'], 'warped': warped,
                 })
-                label = '%s/%s | corr=%.4f (min=%.4f) | aspect=%.4f' % (
-                    split, tag, mean_corr, min_corr, info['aspect_ratio']
+                label = (
+                    f"{split}/{tag} | corr={mean_corr:.4f} (min={min_corr:.4f}) "
+                    f"| aspect={info['aspect_ratio']:.4f}"
                 )
-                cv.imwrite(os.path.join(split_out, tag + '.jpg'), draw_board_debug(img, corners, warped, label))
+                cv.imwrite(os.path.join(split_out, f'{tag}.jpg'), draw_board_debug(img, corners, warped, label))
 
         corners_arr = np.array(split_corners)
         max_spread = float((corners_arr.max(axis=0) - corners_arr.min(axis=0)).max())
         print(
-            '[%s] %d images | border_corr mean=%.4f min=%.4f (worst corner=%.4f) '
-            '| aspect=[%.4f, %.4f] | max_spread=%.1f px | warnings=%d'
-            % (
-                split, len(split_corrs), float(np.mean(split_corrs)), float(np.min(split_corrs)),
-                float(np.min(split_min_corrs)), float(np.min(split_aspects)), float(np.max(split_aspects)),
-                max_spread, len(warnings),
-            )
+            f'[{split}] {len(split_corrs)} images | border_corr mean={float(np.mean(split_corrs)):.4f} '
+            f'min={float(np.min(split_corrs)):.4f} (worst corner={float(np.min(split_min_corrs)):.4f}) '
+            f'| aspect=[{float(np.min(split_aspects)):.4f}, {float(np.max(split_aspects)):.4f}] '
+            f'| max_spread={max_spread:.1f} px | warnings={len(warnings)}'
         )
 
     all_records.sort(key=lambda r: r['mean_corr'])
     mean_board = np.clip(warped_accum / float(max(1, total_count)), 0, 255).astype(np.uint8)
-    cv.imwrite(os.path.join(out_root, 'mean_warped_all_%d.jpg' % total_count), mean_board)
+    cv.imwrite(os.path.join(out_root, f'mean_warped_all_{total_count}.jpg'), mean_board)
     sheet = build_contact_sheet(
-        [('%s/%s c=%.4f' % (r['split'], r['tag'], r['mean_corr']), r['warped']) for r in all_records[:12]],
+        [(f"{r['split']}/{r['tag']} c={r['mean_corr']:.4f}", r['warped']) for r in all_records[:12]],
         cols=4, tile_size=400,
     )
     if sheet is not None:
@@ -135,12 +133,9 @@ def run_grid_diagnostics(params, splits=('train', 'fake_test')):
     grid = fit_hex_grid(ref_warped, params)
 
     print(
-        '[grid] board=%dx%d | dx=%.2f px, dy=%.2f px (dy/dx=%.4f) | fit max_err=%.2f px | buffer=%.1f px'
-        % (
-            grid['board_size'], grid['board_size'],
-            grid['dx'], grid['dy'], grid['dy'] / grid['dx'],
-            grid['fit_max_err_px'], grid['safety_buffer_px'],
-        )
+        f"[grid] board={grid['board_size']}x{grid['board_size']} "
+        f"| dx={grid['dx']:.2f} px, dy={grid['dy']:.2f} px (dy/dx={grid['dy'] / grid['dx']:.4f}) "
+        f"| fit max_err={grid['fit_max_err_px']:.2f} px | buffer={grid['safety_buffer_px']:.1f} px"
     )
 
     warped_accum = np.zeros((params.board_size, params.board_size, 3), dtype=np.float64)
@@ -151,20 +146,20 @@ def run_grid_diagnostics(params, splits=('train', 'fake_test')):
         gt_valid = gt_total = 0
         for game_id, moves in list_game_images(board_dir).items():
             for move_idx, img_path in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
+                tag = f'{game_id}_{move_idx:02d}'
                 warped, _, _ = extract_board(cv.imread(img_path), params)
                 warped_accum += warped.astype(np.float64)
                 total_count += 1
                 if gt_dir is not None:
-                    gt_path = os.path.join(gt_dir, tag + '.txt')
+                    gt_path = os.path.join(gt_dir, f'{tag}.txt')
                     if os.path.exists(gt_path):
                         segs, _ = load_move_ground_truth(gt_path)
                         gt_total += 1
                         gt_valid += int(is_adjacent(grid, segs[0][0], segs[1][0]))
                 if move_idx == 20:
                     ov = draw_hex_grid_debug(warped, grid, show_inner_masks=True, show_ids=False)
-                    late_tiles.append(('%s/%s' % (split, tag), ov))
-        print('[%s] GT adjacency sanity check: %d / %d valid' % (split, gt_valid, gt_total))
+                    late_tiles.append((f'{split}/{tag}', ov))
+        print(f'[{split}] GT adjacency sanity check: {gt_valid} / {gt_total} valid')
 
     cv.imwrite(
         os.path.join(out_root, 'grid_on_empty_ref.jpg'),
@@ -172,7 +167,7 @@ def run_grid_diagnostics(params, splits=('train', 'fake_test')):
     )
     mean_board = np.clip(warped_accum / float(max(1, total_count)), 0, 255).astype(np.uint8)
     cv.imwrite(
-        os.path.join(out_root, 'grid_on_mean_%d.jpg' % total_count),
+        os.path.join(out_root, f'grid_on_mean_{total_count}.jpg'),
         draw_hex_grid_debug(mean_board, grid, show_inner_masks=True, show_ids=True),
     )
     cv.imwrite(os.path.join(out_root, 'grid_label_mask.jpg'), render_label_mask_debug(grid))
@@ -195,7 +190,7 @@ def run_positions_diagnostics(params, splits=('train', 'fake_test')):
         for game_id, moves in list_game_images(board_dir).items():
             occupied_prev = set()
             for move_idx, img_path in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
+                tag = f'{game_id}_{move_idx:02d}'
                 warped, _, _ = extract_board(cv.imread(img_path), params)
                 scores, _ = compute_cell_occupancy_scores(warped, grid, params)
                 pred_pair, info = detect_new_piece_positions(
@@ -204,7 +199,7 @@ def run_positions_diagnostics(params, splits=('train', 'fake_test')):
                 gt_pair = None
                 ok = True
                 if gt_dir is not None:
-                    segs, _ = load_move_ground_truth(os.path.join(gt_dir, tag + '.txt'))
+                    segs, _ = load_move_ground_truth(os.path.join(gt_dir, f'{tag}.txt'))
                     gt_pair = tuple(sorted([segs[0][0], segs[1][0]]))
                     ok = (pred_pair == gt_pair)
                 total += 1
@@ -222,16 +217,17 @@ def run_positions_diagnostics(params, splits=('train', 'fake_test')):
                 })
                 if split == 'fake_test':
                     ov = draw_occupancy_debug(warped, grid, scores, occupied_prev, pred_pair, gt_pair=gt_pair)
-                    fake_tiles.append(('m%02d %s m=%.2f' % (move_idx, pred_pair, info['cell_margin']), ov))
+                    fake_tiles.append((f"m{move_idx:02d} {pred_pair} m={info['cell_margin']:.2f}", ov))
                 occupied_prev = occ_now
 
-        print('[%s] Positions: %d/%d | exact_occ_set: %d/%d' % (split, pos_ok, total, exact_set, total))
+        print(f'[{split}] Positions: {pos_ok}/{total} | exact_occ_set: {exact_set}/{total}')
 
-    print('[cells] emp_max=%.4f | occ_min=%.4f | GAP=%.4f' % (max(all_empty), min(all_occ), min(all_occ) - max(all_empty)))
+    gap = min(all_occ) - max(all_empty)
+    print(f'[cells] emp_max={max(all_empty):.4f} | occ_min={min(all_occ):.4f} | GAP={gap:.4f}')
     all_records.sort(key=lambda r: r['cell_margin'])
     sheet = build_contact_sheet(
         [
-            ('%s/%s %s m=%.2f' % (r['split'], r['tag'], r['pred_pair'], r['cell_margin']),
+            (f"{r['split']}/{r['tag']} {r['pred_pair']} m={r['cell_margin']:.2f}",
              draw_occupancy_debug(r['warped'], grid, r['scores'], r['occupied_prev'], r['pred_pair'], r['gt_pair']))
             for r in all_records[:12]
         ],
@@ -254,7 +250,7 @@ def run_colors_diagnostics(params, splits=('train', 'fake_test'), rebuild_templa
     ref_warped, _, _ = extract_board(cv.imread(params.empty_board_path), params)
     grid = fit_hex_grid(ref_warped, params)
 
-    tpl_exists = all(os.path.exists(os.path.join(params.templates_dir, '%s.png' % c)) for c in params.color_order)
+    tpl_exists = all(os.path.exists(os.path.join(params.templates_dir, f'{c}.png')) for c in params.color_order)
     counts = None
     if rebuild_templates or not tpl_exists:
         templates, counts = build_symbol_templates(params, grid, save=True)
@@ -269,7 +265,7 @@ def run_colors_diagnostics(params, splits=('train', 'fake_test'), rebuild_templa
         for game_id, moves in list_game_images(board_dir).items():
             occupied_prev = set()
             for move_idx, img_path in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
+                tag = f'{game_id}_{move_idx:02d}'
                 warped, _, _ = extract_board(cv.imread(img_path), params)
                 scores, _ = compute_cell_occupancy_scores(warped, grid, params)
                 pred_pair, _ = detect_new_piece_positions(scores, occupied_prev, grid, params, move_idx=move_idx)
@@ -282,7 +278,7 @@ def run_colors_diagnostics(params, splits=('train', 'fake_test'), rebuild_templa
 
                 gt_segs = None
                 if gt_dir is not None:
-                    gt_segs, _ = load_move_ground_truth(os.path.join(gt_dir, tag + '.txt'))
+                    gt_segs, _ = load_move_ground_truth(os.path.join(gt_dir, f'{tag}.txt'))
                     gt_segs = sorted(gt_segs, key=lambda x: x[0])
                     pos_ok += int([p for p, _ in pred_segs] == [p for p, _ in gt_segs])
                     col_ok += int([c for _, c in pred_segs] == [c for _, c in gt_segs])
@@ -302,11 +298,11 @@ def run_colors_diagnostics(params, splits=('train', 'fake_test'), rebuild_templa
                     })
                 if split == 'fake_test':
                     ov = draw_piece_classification_debug(warped, grid, occupied_prev, pred_segs, gt_segments=gt_segs)
-                    lbl = 'm%02d %d:%s %d:%s' % (move_idx, pred_segs[0][0], pred_segs[0][1], pred_segs[1][0], pred_segs[1][1])
+                    lbl = f'm{move_idx:02d} {pred_segs[0][0]}:{pred_segs[0][1]} {pred_segs[1][0]}:{pred_segs[1][1]}'
                     fake_tiles.append((lbl, ov))
                 occupied_prev = set(occupied_prev) | set(pred_pair)
 
-        print('[%s] Moves pos=%d/%d col=%d/%d | gate_group_agree=%d/%d' % (split, pos_ok, total, col_ok, total, agree, total * 2))
+        print(f'[{split}] Moves pos={pos_ok}/{total} col={col_ok}/{total} | gate_group_agree={agree}/{total * 2}')
 
     all_segs.sort(key=lambda r: r['fused_margin'])
     cards = [render_segment_card(r, size=240) for r in all_segs[:12]]
@@ -332,15 +328,15 @@ def run_score_logic_diagnostics(params, splits=('train', 'fake_test')):
             board = create_initial_board_matrix(params.hex_board_radius)
             player_scores = create_player_scores(params.color_order)
             for move_idx, _ in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
-                gt_segs, gt_tokens = load_move_ground_truth(os.path.join(gt_dir, tag + '.txt'))
+                tag = f'{game_id}_{move_idx:02d}'
+                gt_segs, gt_tokens = load_move_ground_truth(os.path.join(gt_dir, f'{tag}.txt'))
                 pts, pred_tokens = apply_move_and_score(
                     board, gt_segs, grid, params.color_order, radius=params.hex_board_radius
                 )
                 update_cumulative_score(player_scores, move_idx, pts, params.color_order, params.max_score_track)
                 total += 1
                 ok += int(pred_tokens == gt_tokens)
-        print('[%s GT-logic] Move scores: %d / %d (%.1f%%)' % (split, ok, total, 100.0 * ok / max(1, total)))
+        print(f'[{split} GT-logic] Move scores: {ok} / {total} ({100.0 * ok / max(1, total):.1f}%)')
 
 
 def run_scoreboard_diagnostics(params, split='train'):
@@ -357,15 +353,14 @@ def run_scoreboard_diagnostics(params, split='train'):
     pool = index_scoreboard_pool(score_dir, sb_grid, params, keep_warped=True)
     recs = sorted(pool['file_records'], key=lambda r: r['min_margin'])
     print(
-        '[%s] Indexed %d scoreboards -> %d unique | collisions=%d | tightest margin=%.1f (%.2fx) on %s'
-        % (
-            split, pool['total_images'], pool['unique_vectors'], len(pool['collisions']),
-            recs[0]['min_margin'], recs[0]['min_ratio'], recs[0]['filename'],
-        )
+        f"[{split}] Indexed {pool['total_images']} scoreboards -> {pool['unique_vectors']} unique "
+        f"| collisions={len(pool['collisions'])} "
+        f"| tightest margin={recs[0]['min_margin']:.1f} ({recs[0]['min_ratio']:.2f}x) on {recs[0]['filename']}"
     )
     cards = []
     for r in recs[:8]:
-        lbl = '%s %s m=%.0f' % (r['filename'][:-4], ''.join(str(x) for x in r['vector']), r['min_margin'])
+        vec_str = ''.join(str(x) for x in r['vector'])
+        lbl = f"{r['filename'][:-4]} {vec_str} m={r['min_margin']:.0f}"
         vis = draw_scoreboard_debug(r['warped'], sb_grid, r['vector'], params.color_order, label_text=lbl)
         cards.append(cv.resize(vis, (240, 620)))
     cv.imwrite(os.path.join(out_root, 'worst_8_scoreboards.jpg'), np.vstack([np.hstack(cards[:4]), np.hstack(cards[4:8])]))

@@ -201,7 +201,7 @@ def draw_occupancy_debug(warped_board, grid, scores, occupied_prev, new_pair, gt
             color=new_color, thickness=5, lineType=cv.LINE_AA,
         )
         cx, cy = grid['centers'][cid]
-        txt = '%d (%.2f)' % (cid, scores[cid])
+        txt = f'{cid} ({scores[cid]:.2f})'
         (tw, _), _ = cv.getTextSize(txt, cv.FONT_HERSHEY_SIMPLEX, 0.55, 2)
         tx = int(round(cx - tw * 0.5))
         ty = int(round(cy - grid['hex_radius'] - 6))
@@ -229,9 +229,9 @@ def save_occupancy_margin_plot(out_path, empty_scores, occupied_scores, move_mar
     """Save a 2-panel plot of cell-level empty vs occupied scores and move-level margins."""
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.5))
     bins = np.linspace(0.0, 1.0, 51)
-    axes[0].hist(empty_scores, bins=bins, color='#4c78a8', alpha=0.8, label='Empty (n=%d)' % len(empty_scores))
-    axes[0].hist(occupied_scores, bins=bins, color='#e45756', alpha=0.8, label='Occupied (n=%d)' % len(occupied_scores))
-    axes[0].axvline(thresh, color='black', linestyle='--', linewidth=1.5, label='Threshold = %.2f' % thresh)
+    axes[0].hist(empty_scores, bins=bins, color='#4c78a8', alpha=0.8, label=f'Empty (n={len(empty_scores)})')
+    axes[0].hist(occupied_scores, bins=bins, color='#e45756', alpha=0.8, label=f'Occupied (n={len(occupied_scores)})')
+    axes[0].axvline(thresh, color='black', linestyle='--', linewidth=1.5, label=f'Threshold = {thresh:.2f}')
     axes[0].set_title('Cell occupancy score (non-white ratio in 70% inner hex)')
     axes[0].set_xlabel('Score')
     axes[0].set_ylabel('Cell count')
@@ -241,7 +241,7 @@ def save_occupancy_margin_plot(out_path, empty_scores, occupied_scores, move_mar
     sorted_m = sorted(move_margins)
     axes[1].plot(range(1, len(sorted_m) + 1), sorted_m, color='#2ca02c', linewidth=2)
     axes[1].axhline(0.0, color='red', linestyle='--', linewidth=1.2)
-    axes[1].set_title('Move-level cell margin across all %d moves (sorted)' % len(sorted_m))
+    axes[1].set_title(f'Move-level cell margin across all {len(sorted_m)} moves (sorted)')
     axes[1].set_xlabel('Move rank (tightest -> widest)')
     axes[1].set_ylabel('min(new pair) - max(other empty)')
     axes[1].set_ylim(-0.05, 1.0)
@@ -272,7 +272,7 @@ def draw_piece_classification_debug(warped_board, grid, occupied_prev, pred_segm
             color=border_col, thickness=5, lineType=cv.LINE_AA,
         )
         cx, cy = grid['centers'][cid]
-        txt = '%d:%s' % (cid, col) if ok else '%d:%s(GT:%s)' % (cid, col, gt_map.get(cid, '?'))
+        txt = f'{cid}:{col}' if ok else f"{cid}:{col}(GT:{gt_map.get(cid, '?')})"
         (tw, _), _ = cv.getTextSize(txt, cv.FONT_HERSHEY_SIMPLEX, 0.62, 2)
         tx = int(round(cx - tw * 0.5))
         ty = int(round(cy - grid['hex_radius'] - 6))
@@ -295,7 +295,7 @@ def save_templates_preview(out_path, templates, counts, color_order):
     for ax, col in zip(axes, color_order):
         ax.imshow(templates[col], cmap='gray', vmin=0, vmax=255)
         cnt = counts.get(col, 0) if counts else 0
-        ax.set_title('%s (n=%d)' % (col, cnt) if cnt else col, fontsize=11, fontweight='bold')
+        ax.set_title(f'{col} (n={cnt})' if cnt else col, fontsize=11, fontweight='bold')
         ax.axis('off')
     plt.suptitle('Averaged 45x45 Grayscale Symbol Templates (from train)', fontsize=12)
     plt.tight_layout()
@@ -309,7 +309,7 @@ def save_color_margin_plot(out_path, seg_records, color_order):
     by_col = [[r['hsv_margin'] for r in seg_records if r['pred'] == c] for c in color_order]
     axes[0].boxplot(by_col, tick_labels=color_order, patch_artist=True)
     axes[0].axhline(0.0, color='red', linestyle='--', linewidth=1.2)
-    axes[0].set_title('Gate 1 (HSV inRange) margin per color (n=%d new segments)' % len(seg_records))
+    axes[0].set_title(f'Gate 1 (HSV inRange) margin per color (n={len(seg_records)} new segments)')
     axes[0].set_xlabel('Predicted color')
     axes[0].set_ylabel('top1_ratio - top2_ratio')
     axes[0].grid(alpha=0.25)
@@ -317,7 +317,7 @@ def save_color_margin_plot(out_path, seg_records, color_order):
     sorted_fm = sorted(r['fused_margin'] for r in seg_records)
     axes[1].plot(range(1, len(sorted_fm) + 1), sorted_fm, color='#2ca02c', linewidth=2)
     axes[1].axhline(0.0, color='red', linestyle='--', linewidth=1.2)
-    axes[1].set_title('Fused (A + T) z-score margin across all %d segments' % len(sorted_fm))
+    axes[1].set_title(f'Fused (A + T) z-score margin across all {len(sorted_fm)} segments')
     axes[1].set_xlabel('Segment rank (tightest -> widest)')
     axes[1].set_ylabel('top1_fused - top2_fused')
     axes[1].grid(alpha=0.25)
@@ -335,12 +335,11 @@ def render_segment_card(rec, size=240):
 
     footer = np.full((74, size, 3), 25, dtype=np.uint8)
     status_col = (0, 230, 0) if rec['ok'] else (0, 0, 255)
-    line1 = '%s/%s c%d: %s (GT:%s)' % (rec['split'][:2], rec['tag'], rec['cid'], rec['pred'], rec['gt'] or '?')
-    line2 = 'A:%s(%.2f) > %s | m=%.2f' % (rec['pred_hsv'], rec['hsv_top1'], rec['hsv_top2'], rec['hsv_margin'])
-    line3 = 'T:%s(%.2f) | fm=%.2f %s' % (
-        rec['pred_shape'], rec['shape_top1'], rec['fused_margin'],
-        'OK' if rec['group_agree'] else 'DIFF!',
-    )
+    gt_lbl = rec['gt'] or '?'
+    agree_lbl = 'OK' if rec['group_agree'] else 'DIFF!'
+    line1 = f"{rec['split'][:2]}/{rec['tag']} c{rec['cid']}: {rec['pred']} (GT:{gt_lbl})"
+    line2 = f"A:{rec['pred_hsv']}({rec['hsv_top1']:.2f}) > {rec['hsv_top2']} | m={rec['hsv_margin']:.2f}"
+    line3 = f"T:{rec['pred_shape']}({rec['shape_top1']:.2f}) | fm={rec['fused_margin']:.2f} {agree_lbl}"
     cv.putText(footer, line1, (6, 20), cv.FONT_HERSHEY_SIMPLEX, 0.48, status_col, 1, cv.LINE_AA)
     cv.putText(footer, line2, (6, 43), cv.FONT_HERSHEY_SIMPLEX, 0.45, (230, 230, 230), 1, cv.LINE_AA)
     cv.putText(footer, line3, (6, 65), cv.FONT_HERSHEY_SIMPLEX, 0.45, (180, 235, 255), 1, cv.LINE_AA)

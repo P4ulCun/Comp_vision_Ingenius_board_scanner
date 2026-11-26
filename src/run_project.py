@@ -42,13 +42,13 @@ def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=No
     # 1. Calibrate the 91-cell hex grid once from the empty board reference
     ref_board_img = cv.imread(params.empty_board_path)
     if ref_board_img is None:
-        raise FileNotFoundError('Missing empty reference board: %s' % params.empty_board_path)
+        raise FileNotFoundError(f'Missing empty reference board: {params.empty_board_path}')
     ref_warped, _, _ = extract_board(ref_board_img, params)
     grid = fit_hex_grid(ref_warped, params)
 
     # 2. Load (or build from antrenare/) the 6 averaged 45x45 grayscale symbol templates
     tpl_ok = all(
-        os.path.exists(os.path.join(params.templates_dir, '%s.png' % c))
+        os.path.exists(os.path.join(params.templates_dir, f'{c}.png'))
         for c in params.color_order
     )
     if rebuild_templates or not tpl_ok:
@@ -59,7 +59,7 @@ def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=No
     # 3. Calibrate the 6x19 scoreboard grid once from the empty scoreboard reference
     ref_sb_img = cv.imread(params.empty_scoreboard_path)
     if ref_sb_img is None:
-        raise FileNotFoundError('Missing empty scoreboard: %s' % params.empty_scoreboard_path)
+        raise FileNotFoundError(f'Missing empty scoreboard: {params.empty_scoreboard_path}')
     ref_sb_warped, _, _ = extract_scoreboard(ref_sb_img, params)
     sb_grid = detect_scoreboard_grid(ref_sb_warped, params)
 
@@ -70,11 +70,11 @@ def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=No
         os.makedirs(pred_dir, exist_ok=True)
 
         # Scan this split's table-scor/ folder once dynamically (no hardcoded mapping)
-        print('\n[%s] Indexing scoreboard pool in %s ...' % (split, score_dir))
+        print(f'\n[{split}] Indexing scoreboard pool in {score_dir} ...')
         pool = index_scoreboard_pool(score_dir, sb_grid, params, keep_warped=False)
         print(
-            '[%s] Indexed %d scoreboards -> %d unique vectors (collisions=%d)'
-            % (split, pool['total_images'], pool['unique_vectors'], len(pool['collisions']))
+            f"[{split}] Indexed {pool['total_images']} scoreboards -> "
+            f"{pool['unique_vectors']} unique vectors (collisions={len(pool['collisions'])})"
         )
 
         games = list_game_images(board_dir)
@@ -87,7 +87,7 @@ def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=No
             mapping_pairs = []
 
             for move_idx, img_path in moves:
-                tag = '%d_%02d' % (game_id, move_idx)
+                tag = f'{game_id}_{move_idx:02d}'
                 warped, _, _ = extract_board(cv.imread(img_path), params)
                 occ_scores, _ = compute_cell_occupancy_scores(warped, grid, params)
                 pred_pair, _ = detect_new_piece_positions(
@@ -112,18 +112,18 @@ def run_full_pipeline(params, splits=('train', 'fake_test'), out_dir_override=No
                     non_exact.append((tag, cum_vec, sb_fname, l1_dist))
 
                 write_move_prediction(
-                    os.path.join(pred_dir, tag + '.txt'), pred_segments, pred_tokens
+                    os.path.join(pred_dir, f'{tag}.txt'), pred_segments, pred_tokens
                 )
-                mapping_pairs.append((tag + '.jpg', sb_fname))
+                mapping_pairs.append((f'{tag}.jpg', sb_fname))
                 occupied_prev = set(occupied_prev) | set(pred_pair)
 
             write_scoreboard_mapping(
-                os.path.join(pred_dir, '%d_mapare_table_scor.txt' % game_id), mapping_pairs
+                os.path.join(pred_dir, f'{game_id}_mapare_table_scor.txt'), mapping_pairs
             )
 
         if non_exact:
-            print('[%s] WARNING: %d moves had no exact scoreboard match: %s' % (split, len(non_exact), non_exact[:5]))
-        print('[%s] Predictions written to: %s' % (split, pred_dir))
+            print(f'[{split}] WARNING: {len(non_exact)} moves had no exact scoreboard match: {non_exact[:5]}')
+        print(f'[{split}] Predictions written to: {pred_dir}')
 
         if gt_dir is not None:
             evaluate_predictions(pred_dir, board_dir, gt_dir, split_name=split)

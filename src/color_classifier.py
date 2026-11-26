@@ -11,13 +11,15 @@ SHAPE_GROUPS = {'R': 'R', 'B': 'B', 'P': 'P', 'G': 'GOY', 'O': 'GOY', 'Y': 'GOY'
 
 
 def hsv_mask_with_wrap(hsv_img, low, high):
-    """Apply cv.inRange with automatic Hue wrap-around when low[0] > high[0] (used for Red)."""
     lh, ls, lv = low
     uh, us, uv = high
     if lh <= uh:
         return cv.inRange(hsv_img, np.array([lh, ls, lv]), np.array([uh, us, uv]))
+
+    # for red
     mask_hi = cv.inRange(hsv_img, np.array([lh, ls, lv]), np.array([179, us, uv]))
     mask_lo = cv.inRange(hsv_img, np.array([0, ls, lv]), np.array([uh, us, uv]))
+
     return cv.bitwise_or(mask_hi, mask_lo)
 
 
@@ -54,16 +56,18 @@ def crop_recentered_symbol_gray(patch_bgr, params):
     circ = _circular_mask(half, params.color_mask_radius)
 
     gray = cv.cvtColor(patch_bgr, cv.COLOR_BGR2GRAY)
-    v_chan = cv.cvtColor(patch_bgr, cv.COLOR_BGR2HSV)[:, :, 2]
+    value_channel = cv.cvtColor(patch_bgr, cv.COLOR_BGR2HSV)[:, :, 2]
 
-    thr = max(params.symbol_min_v, float(np.percentile(v_chan[circ], params.symbol_bright_pct)))
-    ys, xs = np.where((v_chan >= thr) & circ)
+    thr = max(params.symbol_min_v, float(np.percentile(value_channel[circ], params.symbol_bright_pct)))
+    # 22% brightest pixels, so even smaller footprint symbols get accounted for, ignore dark bakground
+    ys, xs = np.where((value_channel >= thr) & circ)
     if len(ys) == 0:
         cy, cx = half, half
     else:
         cy = int(np.clip(round(float(np.mean(ys))), tpl_half, patch_bgr.shape[0] - tpl_half - 1))
         cx = int(np.clip(round(float(np.mean(xs))), tpl_half, patch_bgr.shape[1] - tpl_half - 1))
-    return gray[cy - tpl_half:cy + tpl_half + 1, cx - tpl_half:cx + tpl_half + 1]
+        # find true center and dont clip out of bounds
+    return gray[cy - tpl_half:cy + tpl_half + 1, cx - tpl_half:cx + tpl_half + 1] # return 45x45 template
 
 
 def build_symbol_templates(params, grid, save=True):
@@ -75,7 +79,7 @@ def build_symbol_templates(params, grid, save=True):
     for game_id, moves in games.items():
         state = {}
         for move_idx, img_path in moves:
-            tag = '%d_%02d' % (game_id, move_idx)
+            tag = f'{game_id}_{move_idx:02d}'
             segments, _ = load_move_ground_truth(os.path.join(gt_dir, tag + '.txt'))
             for pos, col in segments:
                 state[pos] = col
@@ -93,10 +97,10 @@ def build_symbol_templates(params, grid, save=True):
     for col in params.color_order:
         counts[col] = len(crops_by_color[col])
         avg = np.mean(crops_by_color[col], axis=0)
-        tpl = np.clip(np.round(avg), 0, 255).astype(np.uint8)
+        tpl = np.clip(np.round(avg), 0, 255).astype(np.uint8) # transform back to gray scale image after avg
         templates[col] = tpl
         if save:
-            cv.imwrite(os.path.join(params.templates_dir, '%s.png' % col), tpl)
+            cv.imwrite(os.path.join(params.templates_dir, f'{col}.png'), tpl)
 
     return templates, counts
 
@@ -105,10 +109,10 @@ def load_symbol_templates(params):
     """Load the 6 grayscale symbol templates from params.templates_dir."""
     templates = {}
     for col in params.color_order:
-        path = os.path.join(params.templates_dir, '%s.png' % col)
+        path = os.path.join(params.templates_dir, f'{col}.png')
         tpl = cv.imread(path, cv.IMREAD_GRAYSCALE)
         if tpl is None:
-            raise FileNotFoundError('Missing symbol template: %s' % path)
+            raise FileNotFoundError(f'Missing symbol template: {path}')
         templates[col] = tpl
     return templates
 
@@ -116,7 +120,7 @@ def load_symbol_templates(params):
 def _zscore(vec):
     """Standardize a 6-class score vector to zero mean and unit variance."""
     std = float(np.std(vec))
-    if std < 1e-6:
+    if std == 0.0 or np.all(vec == vec[0]):
         return np.zeros_like(vec, dtype=np.float32)
     return ((vec - float(np.mean(vec))) / std).astype(np.float32)
 
@@ -140,8 +144,8 @@ def score_shape_templates(patch_bgr, templates, params):
     offsets = {}
     center_offset = params.patch_half_size - params.template_half_size
     for col in params.color_order:
-        corr_map = cv.matchTemplate(gray, templates[col], cv.TM_CCOEFF_NORMED)
-        _, max_val, _, max_loc = cv.minMaxLoc(corr_map)
+        corr_map = cv.matchTemplate(gray, templates[col], cv.TM_CCOEFF_NORMED) # slides over evry posible location
+        _, max_val, _, max_loc = cv.minMaxLoc(corr_map) #, highest correlation and location
         scores.append(float(max_val))
         offsets[col] = (max_loc[0] - center_offset, max_loc[1] - center_offset)
     return np.array(scores, dtype=np.float32), offsets

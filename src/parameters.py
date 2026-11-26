@@ -63,8 +63,8 @@ class Parameters:
         self.template_half_size = 22          # 45x45 re-centered grayscale symbol templates
         self.symbol_bright_pct = 78.0         # top 22% brightest V pixels locate symbol centroid
         self.symbol_min_v = 110.0             # min V for bright symbol pixels during re-centering
-        self.color_gate_weight = 0.65         # weight for z-scored HSV inRange gate (A)
-        self.shape_gate_weight = 0.35         # weight for z-scored grayscale template gate (T)
+        self.color_gate_weight = 0.67         # weight for z-scored HSV inRange gate (A)
+        self.shape_gate_weight = 0.33         # weight for z-scored grayscale template gate (T)
         # OpenCV HSV bounds (H in 0..179, S/V in 0..255); Red wraps around 0/179 (LH > UH)
         self.hsv_color_ranges = {
             'R': ((164, 60, 90),  (5,   255, 255)),
@@ -96,4 +96,4 @@ class Parameters:
             return self.fake_test_board_dir, self.fake_test_score_dir, self.fake_test_gt_dir
         if name == 'test':
             return self.test_board_dir, self.test_score_dir, None
-        raise ValueError('Unknown split: %s' % name)
+        raise ValueError(f'Unknown split: {name}')
