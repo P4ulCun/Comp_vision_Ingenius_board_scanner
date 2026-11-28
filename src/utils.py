@@ -1,17 +1,17 @@
 import os
-import re
 
 
 def list_game_images(board_dir):
     """Return {game_id: [(move_idx, image_path), ...]} sorted by game and move."""
-    pattern = re.compile(r'^(\d+)_(\d+)\.jpg$')
     games = {}
     for fname in sorted(os.listdir(board_dir)):
-        match = pattern.match(fname)
-        if not match:
+        if not fname.endswith('.jpg'):
             continue
-        game_id = int(match.group(1))
-        move_idx = int(match.group(2))
+        parts = fname[:-4].split('_')
+        if len(parts) != 2 or not (parts[0].isdigit() and parts[1].isdigit()):
+            continue
+        game_id = int(parts[0])
+        move_idx = int(parts[1])
         games.setdefault(game_id, []).append((move_idx, os.path.join(board_dir, fname)))
 
     for game_id in games:
@@ -45,21 +45,17 @@ def load_scoreboard_mapping(txt_path):
 
 
 def write_move_prediction(txt_path, segments, score_tokens):
-    """Write a move prediction file in the exact format required by evalueaza_solutie.py."""
+    # in the format required by evalueaza_solutie.py.
     os.makedirs(os.path.dirname(txt_path), exist_ok=True)
     ordered = sorted(segments, key=lambda item: item[0])
     score_line = ' '.join(score_tokens)
-    content = (
-        f'{ordered[0][0]} {ordered[0][1]}\n'
-        f'{ordered[1][0]} {ordered[1][1]}\n'
-        f'{score_line}'
-    )
+    content = f'{ordered[0][0]} {ordered[0][1]}\n{ordered[1][0]} {ordered[1][1]}\n{score_line}'
+
     with open(txt_path, 'wt', encoding='utf-8') as f:
         f.write(content)
 
 
 def write_scoreboard_mapping(txt_path, pairs):
-    """Write g_mapare_table_scor.txt with tab-separated <move_jpg> <score_jpg> lines."""
     os.makedirs(os.path.dirname(txt_path), exist_ok=True)
     with open(txt_path, 'wt', encoding='utf-8') as f:
         for move_jpg, score_jpg in pairs:

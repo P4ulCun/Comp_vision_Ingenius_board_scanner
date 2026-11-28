@@ -150,8 +150,10 @@ def fit_hex_grid(empty_warped, params):
     b_mat = np.array(b_rows, dtype=np.float64)
     coeffs, _, _, _ = np.linalg.lstsq(a_mat, b_mat, rcond=None)
 
+    # diagnostics
     predicted_anchors = np.matmul(a_mat, coeffs)
     residuals = np.linalg.norm(predicted_anchors - b_mat, axis=1)
+    # end of diagnostics
 
     dx = float(np.linalg.norm(coeffs[0]))
     dy = float(abs(coeffs[1, 1])) # r coord is slanted -> take only y

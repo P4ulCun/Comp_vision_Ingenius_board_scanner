@@ -133,7 +133,7 @@ def score_hsv_colors(patch_bgr, params):
     for col in params.color_order:
         low, high = params.hsv_color_ranges[col]
         mask = hsv_mask_with_wrap(hsv, low, high)
-        scores.append(float(np.mean(mask[circ] > 0)))
+        scores.append(float(np.mean(mask[circ] > 0))) # inside the circle, to ignore background
     return np.array(scores, dtype=np.float32)
 
 
