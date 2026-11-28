@@ -1,0 +1,252 @@
+% Documentatie Tema 1 CAVA - Calculator automat de scor Ingenious
+% Layout in stil "bachelor thesis" (pagina de titlu compacta, rezumat, sectiuni numerotate)
+% Compilare: pdflatex documentatie_proiect.tex (de 2 ori). Imaginile sunt luate din ../poze_progres/
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[romanian]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=1.8cm,bottom=1.8cm,left=2.0cm,right=2.0cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\graphicspath{{../poze_progres/}}
+
+% ---------- stil ----------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\linespread{0.98}
+\setlist{nosep,leftmargin=1.2em}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\captionsetup{font=small,labelfont=bf,skip=2pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Ingenious -- calculator automat de scor}
+\fancyhead[R]{\small CAVA 2026, Tema 1}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\lstset{basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,
+  backgroundcolor=\color{gray!8},xleftmargin=0pt,aboveskip=3pt,belowskip=3pt,
+  keywordstyle=\color{blue!60!black},language=Python,columns=fullflexible}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+% ---------- pagina de titlu compacta ----------
+\begin{center}
+{\small Universitatea din București -- Facultatea de Matematică și Informatică\\
+Concepte și Aplicații în Vederea Artificială (CAVA) -- Tema 1}\\[6pt]
+{\LARGE\bfseries Calculator automat de scor pentru jocul Ingenious}\\[3pt]
+{\large Documentația soluției bazate pe vedere artificială clasică}\\[4pt]
+{\normalsize Autor: \textbf{[Nume Prenume]}, grupa [\ldots] \quad $|$ \quad Decembrie 2026}
+\end{center}
+\vspace{-4pt}\hrule\vspace{4pt}
+
+\begin{abstract}
+\small\noindent
+Sistemul primește câte o fotografie a tablei Ingenious (2 jucători) după fiecare mutare și produce:
+(i) pozițiile \(1..85\) ale celor două segmente nou plasate, (ii) culorile lor \(\{R,G,O,B,Y,P\}\), (iii) punctajul mutării,
+(iv) fotografia tablei de scor corespunzătoare, găsită printre cele 200 de candidate. Soluția folosește exclusiv
+OpenCV și NumPy (fără rețele neuronale): segmentare după temperatura de culoare, rectificare prin omografie, calibrarea unei
+grile hexagonale, detecția piesei noi prin ocupare, clasificare a culorii cu două „porți” (HSV + potrivire de șabloane) și
+citirea tablei de scor în CIELAB.
+\end{abstract}
+
+% ---------- 1. Prezentare ----------
+\section{Prezentare generală și date}
+Fotografiile sunt făcute cu același telefon, de sus, cu mici variații de lumină, rotație și perspectivă
+(\(1844\times3720\) px; tabla ocupă \(\approx 35\%\) din cadru). Pipeline-ul rulează \emph{mutare cu mutare}, păstrând între mutări
+starea jocului (matricea tablei, mulțimea celulelor ocupate, scorurile cumulate ale fiecărui jucător):
+\begin{enumerate}
+\item \textbf{Calibrare}: tabla goală \(\to\) sablon \(\to\) grilă hexagonală (91 celule); tabla de scor goală \(\to\) grilă \(6\times19\); șabloane de simboluri din \code{antrenare}.
+\item \textbf{Pentru fiecare imagine}: extragerea tablei \(\to\) scor de ocupare pe celulă \(\to\) perechea nouă de celule \(\to\) culoarea fiecărui segment \(\to\) scorarea după regulile Ingenious \(\to\) scor cumulat \(\to\) potrivirea cu tabla de scor.
+\end{enumerate}
+Dependențe: Python 3.10, \code{opencv-python}, \code{numpy}.
+
+% ---------- 2. Extragerea tablei ----------
+\section{Extragerea și rectificarea tablei}
+\textbf{Segmentare.} Pragul pe luminanță nu funcționează: condițille de lumină ridică partea de sus a tablei negre
+(\(V\approx126\)) peste lemnul întunecat de jos (\(V\approx108\)). În schimb, \emph{temperatura de culoare} le separă: lemnul este cald
+(roșu domină, \(B-R\le -4\) pentru 99\% din pixeli), tabla este rece (\(B-R\ge +12\) pentru 95\% din pixelii de margine). Alegem pragul
+la mijlocul intervalului, \(B-R>4\). Pe masca binară aplicăm \code{MORPH\_CLOSE} apoi \code{MORPH\_OPEN} cu nucleu dreptunghiular
+\(15\times15\): închiderea umple fantele decupate de pe marginea cartonului și pe cele ale simbolurilor, deschiderea elimină pete izolate (Fig.~\ref{fig:mask}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.80 \linewidth]{masca_tabla.jpg}
+\caption{Fotografie originală, masca brută \(B-R>4\), după \code{MORPH\_CLOSE}, după \code{MORPH\_OPEN}.}\label{fig:mask}
+\end{figure}
+
+\textbf{Colțuri sub-pixel.} Din \code{findContours(RETR\_EXTERNAL, CHAIN\_APPROX\_NONE)} se ia cel mai mare contur. Colțurile aproximative
+se obțin din extreme: \(s=x+y\) minim/maxim \(\Rightarrow\) TL/BR, \(d=y-x\) minim/maxim \(\Rightarrow\) TR/BL. Pentru a elimina oscilația de 5--7 px a colțurilor rotunjite, selectăm pe fiecare dintre cele 4 laturi $(p_1, p_2)$ doar pixelii din banda centrală de \textbf{76\%} (\texttt{edge\_trim\_ratio = 0.12}) (hight) și distanță perpendiculară $< 3\%$ (\texttt{edge\_perp\_ratio = 0.03}) (width), (valori găsite empiric: 12\% ignorat lângă colțuri, 3\% toleranță de îndoire). Prin punctele din cutie ajustăm o dreaptă cu
+\code{cv.fitLine(pts, DIST\_HUBER, 0, 0.01, 0.01)} (regresie robustă la outlieri). Intersectând cele 4 drepte adiacente obținem colțurile
+sub-pixel; apoi \code{getPerspectiveTransform} + \code{warpPerspective} dau o imagine \(1260\times1260\) (\(\approx67\) px între centrele celulelor, fără upscaling). Aceeași procedură (cu dimensiunea \(400\times1000\)) este folosită pentru tabla de scor.
+
+\begin{figure}[!htbp]
+\centering\hspace*{\fill}
+\begin{subfigure}[b]{0.50\linewidth}\includegraphics[width=\linewidth]{step1_board_detection.jpg}\caption{Colțuri detectate}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.30\linewidth}\includegraphics[width=\linewidth]{step2_hexagon_mask_position.jpg}\caption{Grila de 91 celule pe tabla goală}\end{subfigure}\hspace*{\fill}
+
+\caption{Rectificarea tablei și grila hexagonală.}\label{fig:grid}
+\end{figure}
+
+
+% ---------- 3. Grila hexagonala ----------
+\section{Grila hexagonală}
+\textbf{Coordonate axiale.} Tabla este un hexagon cu latura 6 (rază 5): 91 celule, din care 85 jucabile (numerotate \(1..85\) de sus în jos,
+de la stânga la dreapta) și 6 simboluri imprimate. Folosim coordonate axiale (conform \url{https://www.redblobgames.com/grids/hexagons/}) \((q,r)\) cu \(q\in[\max(-5,-5-r),\min(5,5-r)]\); cele 6 direcții
+sunt \((\pm1,0),(0,\pm1),(1,-1),(-1,1)\). Simbolurile imprimate sunt la \(R(0,-5)\), \(G(5,-5)\), \(P(-5,0)\), \(B(5,0)\), \(Y(-5,5)\), \(O(0,5)\).
+
+\textbf{Calibrare automată din tabla goală} (\code{imagini\_auxiliare/tabla\_joc\_1.jpg}, rectificată). Cele 6 simboluri imprimate sunt hexagoane
+negre: grayscale \(<90\), \code{MORPH\_CLOSE} cu nucleu eliptic de \(\approx9\) px (șterge liniile deschise din interiorul celor mov și albastru),
+\code{findContours}; se păstrează conturele cu aria între \(0.14\%\) și \(0.38\%\) din \(1260^2\) și centroidul în afara a 15\% de margine
+(rămân exact 6 blob-uri). Centroidul se calculează cu \emph{momente} (\(c_x=m_{10}/m_{00}\), \(c_y=m_{01}/m_{00}\)), mai stabil la zgomot decât centrul
+unui dreptunghi încadrator. Blob-urile se sortează după \(y\) (3 rânduri) și apoi după \(x\), ceea ce le atribuie culorile din tabelul de mai sus.
+Apoi rezolvăm în sensul celor mai mici pătrate (\code{np.linalg.lstsq}) transformarea afină
+\[
+\begin{bmatrix}x\\y\end{bmatrix}=\begin{bmatrix}q&r&1\end{bmatrix}\,C,\qquad C\in\mathbb{R}^{3\times2},
+\]
+din cele 6 corespondențe \(((q_i,r_i,1)\mapsto(x_i,y_i))\). Primele două rânduri ale lui \(C\) sunt vectorii-pas pentru \(+1\) în \(q\), respectiv \(r\); al treilea este
+originea \((0,0)\). Rezultă \(d_x=\|C_0\|=67.0\) px, \(d_y=57.95\) px (\(d_y/d_x=0.865\approx\sqrt3/2\)), eroarea maximă de reproiectare \(0.37\) px. Raza hexagonului este \(R=d_x/\sqrt3\approx38.7\) px.
+Poziția oricărei celule este \((x,y)=(q,r,1)C\). Fiecare celulă este desenată (\code{fillConvexPoly}) într-o \emph{mască de etichete} cu un hexagon
+redus la \(70\%\) din rază (\(\approx27\) px, ramă de siguranță de \(\approx10\) px pentru erori de warp și piese puse strâmb); indicii pixelilor fiecărei celule sunt
+memorați în cache pentru acces rapid (\code{cell\_pixels}).
+
+\textbf{Matricea tablei.} Pentru scorare folosim o matrice \(11\times11\) cu \code{board[r+5, q+5]}, inițializată cu cele 6 simboluri imprimate; restul (inclusiv cele 30 de poziții din afara hexagonului) rămân \code{''}.
+Cele 6 direcții devin pași constanți \((dq,dr)\), fără cazuri pentru paritatea rândului (Fig.~\ref{fig:matrix}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.60\linewidth]{hex_matrix_mapping.png}
+\caption{Stânga: cele 91 de celule cu ID, \((q,r)\) și indice în matrice. Dreapta: matricea axială \(11\times11\).}\label{fig:matrix}
+\end{figure}
+
+% ---------- 4. Detectia piesei noi ----------
+\section{Detecția piesei noi}
+\textbf{Scor de ocupare.} Pe imaginea rectificată (HSV), un pixel este „nealb” dacă \((V<140)\lor(S>75)\): placa pieselor este neagră
+(\(V\) mic, chiar și sub sticlă \(V\approx110\text{--}130\)), iar simbolurile sunt saturate; celulele goale sunt luminoase și nesaturate (\(V\approx190\text{--}250\), \(S\approx10\text{--}45\)).
+Scorul celulei \(s_c\in[0,1]\) este media acestui indicator peste pixelii măștii interioare. Pe cele 10\,200 de celule din 120 de imagini:
+goale \(\in[0,0.049]\), ocupate \(\in[0.555,0.89]\) (decalaj \(0.5\)).
+
+\textbf{Alegerea perechii.} Piesa nouă acoperă două celule \emph{adiacente și libere}. Pentru toate perechile \((a,b)\) de celule jucabile, adiacente, neocupate în mutările precedente
+(\(a<b\), deci fără duplicate) maximizăm
+\[
+\text{pair}(a,b)=\min(s_a,s_b)+0.5\,(s_a+s_b).
+\]
+Termenul \(\min\) acționează ca un „ȘI”: o celulă foarte întunecată și un vecin doar umbrit nu pot depăși două celule moderat-bune; media rezolvă egalitățile. Perechea cu scor maxim este piesa nouă;
+poziția \(1\) este celula cu ID mai mic. Mulțimea celor ocupate se actualizează cu perechea găsită (nu se re-detectează toată tabla, deci erorile nu se propagă).
+Pe 120 de mutări marja minimă între cea mai bună și a doua pereche este \(0.865\).
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.42\linewidth}\includegraphics[width=\linewidth]{step3-4_detect_new_piece.jpg}\caption{Ocupare și perechea nouă}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.42\linewidth}\includegraphics[width=\linewidth]{final_detection_new_piece_and_colors.jpg}\caption{Rezultat final: poziții și culori}\end{subfigure}
+\caption{Detecția piesei nou plasate și a culorilor segmentelor.}\label{fig:piece}
+\end{figure}
+
+% ---------- 5. Clasificarea culorii ----------
+\section{Clasificarea culorii: dublă poartă (HSV + șabloane)}
+Pentru fiecare dintre cele două celule se decupează un patch \(81\times81\) în jurul centrului (absoarbe \(\pm12\) px de deplasare a piesei). Două scoruri \(\in\mathbb{R}^6\) (câte unul pentru fiecare culoare) sunt fuzionate.
+
+\textbf{Poarta A -- culoare (HSV).} \(A_c\) = fracția pixelilor din cercul de rază 28 al patch-ului care cad în intervalul HSV al culorii \(c\) (\code{cv.inRange}; roșul are \(H_{low}>H_{high}\) și se obține ca \(\text{SAU}\) între
+\([164,179]\) și \([0,5]\)). Intervalele (OpenCV, \(H\in[0,179]\)) sunt alese din cuantilele măsurate pe antrenare:
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & R & G & O & B & Y & P\\\midrule
+Low (H,S,V) & (164,60,90) & (41,55,110) & (6,65,110) & (85,67,130) & (24,65,130) & (135,50,90)\\
+High (H,S,V) & (5,255,255) & (75,255,255) & (23,255,255) & (120,255,255) & (40,255,255) & (163,255,255)\\\bottomrule
+\end{tabular}
+\end{center}
+Pragurile \(S\ge67,V\ge130\) pentru albastru elimină fundalul albastru-pal al celulei și reflexia plăcii (fals-pozitive reduse de \(\approx10\times\)).
+
+\textbf{Poarta T -- formă (template matching).} Simbolurile au forme distincte: R explozie, B stea cu 6 colțuri, P inel, G/O/Y discuri pline. Șabloanele (\(45\times45\), grayscale; Fig.~\ref{fig:tpl}) se construiesc din \code{antrenare}
+(2100 celule ocupate, 279--430 / clasă): pentru fiecare celulă adevărată (poziție și culoare din ground truth) se ia patch-ul, se calculează \(V\) (canalul HSV), se află pixelii cei mai luminoși din cerc
+(percentila 78, deci primii 22\%, cu \(V\ge110\)), \emph{centroidul} lor dă centrul real al simbolului și se decupează \(45\times45\) în jurul lui. Decupările se mediază pe pixel pe clase. La inferență,
+\(T_c=\max\;\)\code{matchTemplate(gray, tpl\_c, TM\_CCOEFF\_NORMED)}, deci șablonul „caută” simbolul în tot patch-ul.
+
+\textbf{Fuziunea.} \(A\) (în \([0,1]\)) și \(T\) (în \([-1,1]\)) au scale diferite, de aceea fiecare vector de 6 valori se standardizează (z-score peste cele 6 clase):
+\[
+\hat{A}=\tfrac{A-\mu_A}{\sigma_A},\quad \hat{T}=\tfrac{T-\mu_T}{\sigma_T},\qquad
+\text{culoare}=\arg\max_c\;\big(0.67\,\hat{A}_c+0.33\,\hat{T}_c\big).
+\]
+HSV primește mai mult (2:1) deoarece separă bine clasele de culoare, dar poate confunda nuanțe apropiate (G/O/Y sub lumină caldă); forma e identică pentru R, B, P indiferent de iluminare și corectează erorile HSV
+acolo. Din ablarea ponderilor (Fig.~\ref{fig:abl}; validare încrucișată 5-fold pe jocuri, plus perturbații: sticlă, umbră, dominantă caldă, deplasare 12 px) raportul 67/33 se află în zona stabilă 55/45--75/25,
+cu acuratețe 100\% pe imagini curate și marjă minimă \(+1.53\sigma\). Doar-culoare scade la 67\% sub reflexii, doar-formă la 70\% (nu separă G/O/Y).
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.17\linewidth}\includegraphics[width=\linewidth]{symbol_templates.jpg}\caption{Șabloane}\label{fig:tpl}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.68\linewidth}\includegraphics[width=\linewidth]{gate_weights_ablation.png}\caption{Acuratețe în funcție de ponderile porților}\label{fig:abl}\end{subfigure}
+\caption{Șabloanele medii \(45\times45\) (R,G,O,B,Y,P) și ablarea ponderilor.}
+\end{figure}
+
+% ---------- 6. Scorarea ----------
+\section{Scorarea mutării și scorul cumulat}
+Pentru fiecare segment \((cell,c)\) al piesei noi, pornim din celula sa și pentru fiecare dintre cele 6 direcții înaintăm cât timp celula curentă din matrice are culoarea \(c\) (numărăm celulele); la prima celulă goală, de altă culoare sau
+la ieșirea din matrice ne oprim. Suma pe direcții este punctajul segmentului. Fragment esențial:
+\begin{lstlisting}
+def score_segment(board, cell, color):          # board: 11x11, board[r+5, q+5]
+    q0, r0 = id_to_coord[cell]; pts = 0
+    for dq, dr in HEX_DIRECTIONS:
+        q, r = q0 + dq, r0 + dr
+        while 0 <= r+5 < 11 and 0 <= q+5 < 11 and board[r+5, q+5] == color:
+            pts += 1; q += dq; r += dr
+    return pts
+\end{lstlisting}
+\textbf{Regula „fără auto-scor”}: ambele segmente se scorează față de tabla \emph{dinaintea} mutării și abia apoi sunt scrise în matrice (altfel cele două jumătăți s-ar număra reciproc). Rezultatul se formatează ca
+\code{kC} în ordinea \code{R G O B Y P} (sau \code{-} pentru zero puncte). Mutările impare aparțin jucătorului 1, cele pare jucătorului 2; scorul cumulat pe culoare se plafonează la 18 (limita fizică a tablei de scor):
+\(t_p[c]\leftarrow\min(18,\,t_p[c]+\text{pts}[c])\).
+
+% ---------- 7. Tabla de scor ----------
+\section{Citirea tablei de scor și potrivirea}
+\textbf{Calibrare.} Pe tabla de scor goală, rectificată la \(400\times1000\), se caută liniile albe ale grilei \(6\times19\) cu proiecții 1D: coloana \(j\) a imaginii de grayscale este „linie verticală” dacă fracția pixelilor \(>165\)
+(pe rândurile \(40..h-80\), ca să excludem simbolurile de jos) depășește \(0.67\); pixelii vecini (distanță \(\le4\)) se grupează și se ia maximul profilului. Se obțin 7 linii verticale. Același procedeu pe rânduri
+(în interiorul primei și ultimei linii verticale, \(15<y<h-50\)) dă 20 de linii orizontale. Rândul de sus este scorul 18, cel de jos 0. Fiecare celulă este redusă cu \(20\%\) pe fiecare parte (pentru a elimina liniile și proeminența cuburilor 3D),
+iar media Lab a celulei goale se salvează ca referință \(\mathrm{ref}[col][s]\).
+
+\textbf{Citire.} Pentru o imagine nouă și coloana \(col\): media \(Lab\) a fiecărei celule \(\Rightarrow\) \(\Delta=\text{mean}-\text{ref}\) \(\Rightarrow\) \(\Delta\leftarrow\Delta-\operatorname{median}_s(\Delta)\) (18 din 19 celule sunt goale, deci mediana
+anulează deplasările globale de balans de alb) \(\Rightarrow\) distanța cromatică \(\sqrt{\Delta a^2+\Delta b^2}\) (\(L^*\) ignorat, \code{sb\_l\_weight}=0). Scorul coloanei este celula cu distanța maximă.
+Includerea lui \(L^*\) scădea acuratețea la 92\% deoarece gradientul de sticlă și umbra de sub cub au \(|\Delta L|\) mai mare decât cubul însuși.
+
+\textbf{Potrivire.} Cele 200 de imagini candidate se indexează o singură dată într-un dicționar \code{\{vector\_scor: [fișiere]\}}; cele 200 de vectori sunt unici. Pentru fiecare mutare, vectorul cumulat al jucătorului activ
+se caută direct în dicționar. Dacă nu există (nu s-a întâmplat), se alege cel mai apropiat vector în distanța \(L_1\).
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[b]{0.12\linewidth}\includegraphics[width=\linewidth]{reference_score_detection.jpg}\caption{Tabla goală, grila \(6\times19\)}\end{subfigure}\hfill
+\begin{subfigure}[b]{0.45\linewidth}\includegraphics[width=\linewidth]{toughest_8_score_board_detections.jpg}\caption{Cele mai dificile 8 table de scor (marjă minimă)}\end{subfigure}
+\caption{Tabla de scor: calibrarea și cele mai grele citiri.}
+\end{figure}
+
+% ---------- 8. Reimplementare + rezultate ----------
+\section{Rulare, rezultate și instrumente folosite}
+\textbf{Rulare:} \code{python src/run\_project.py --splits test --out-dir results/} (opțional \code{--data-root}, \code{--rebuild-templates}); se scrie, pentru fiecare imagine, \code{<joc>\_<mutare>.txt} (două linii \code{<poziție> <culoare>} în ordine crescătoare, a treia linie scorul) și
+\code{<joc>\_mapare\_table\_scor.txt} (\code{imagine\_joc <TAB> imagine\_scor}).
+Toate valorile numerice de mai sus se regăsesc în \code{parameters.py}.
+
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}\toprule
+Set & Poziții & Culori & Scor mutare & Tabla de scor\\\midrule
+\code{antrenare} (100 mutări) & 100/100 & 100/100 & 100/100 & 100/100\\
+\code{fake\_test} (20 mutări) & 20/20 & 20/20 & 20/20 & 20/20\\\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Notă:} șabloanele sunt construite exclusiv din \code{antrenare}; \code{fake\_test} nu a fost folosit la reglarea parametrilor.
+
+\textbf{Utilizarea instrumentelor AI.} Pentru scrierea și refactorizarea codului, analiza experimentelor (ablări, statistici pe celule) și redactarea notițelor am folosit un asistent de programare bazat pe AI (\textbf{[numele instrumentului, ex. Claude / Gemini]}).
+Ideile de proiectare (separarea prin temperatura de culoare, dubla poartă, funcția \(\text{pair}\), citirea Lab centrată pe mediană) au fost validate de mine experimental pe datele de antrenare, iar codul a fost verificat și înțeles integral.
+
+\end{document}

@@ -4,6 +4,11 @@
  
 
     BOARD EXTRACTION:
+pentru ca brightness ul at the top of the board with glare is almost the same with the shadowed wooden table at the bottom of the board, we cant separate the background for the board with grayscale.
+
+so we separate by color temperature, background warm, board cool. B - R
+from the antrenare pictures we gathered that the table (B - R <= -4 warmer -> red bigger)
+and the board (B - R >= +12), deci intre astea gasim 4, ca threshold pentru selectare punct de pe board
 
 segment_board_mask() builds a binary black-and-white silhouette of the board
 After MORPH_CLOSE (15×15): fills in the dashed edge slots and tiny gaps so the board's 
@@ -82,14 +87,28 @@ average out all samples from a color and we have the final template done.
 analogue to the board extraction, take black and white masc of the board, find the true corners
 extract board via warping the image
 
-COME BACK TO CALIBRATING SCORE BOARD
+then to detect the grid, we cut off the squares with the symbols so it doesn't destroy our mean
+and we find the white lines in the grayscale image by finding white pixels and per each column of pixels
+count the number of white pixels and if they pass a threshold then on that column there is a vertical line.
+
+pentru horizontal lines aceasi idee, se da trim si se lucreaza in grid ul deja gasit de liniile verticale.
+
+pentru detectia pe coloana unde este cubul -> ce scor avem folosim o detectie cu CIELAB colors
+L* - brightness, a* spectru de la verde la rosu, b* spectru de la albastru la galben
+
+facem un baseline de cum arata fiecare casuta de pe score board in CIELAB pentru detectie mai tarziu.
+
 
 
     RUNNING ON DATASETS (the main loop):
 
 Index the score tables for fast lookup later.
 
-for each game:
+pentru fiecare score board, extrag tabla, fac CIELAB pentru noul board pentru fiecare square, normalizam/ luam delta dintre baseline si current si calculez chroma distance. patratelul cu cea mai mare distanta de chroma este selectat, inseamna ca acolo exista score cube-ul.
+
+
+
+  FOR EACH GAME:
 we create the matrix associated with the hexagon board (image here).
 we create player scores.
 

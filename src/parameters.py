@@ -83,8 +83,8 @@ class Parameters:
         self.sb_width = 400                   # warped scoreboard width (physical aspect W/H = 0.400)
         self.sb_height = 1000                 # warped scoreboard height
         self.sb_line_gray_thresh = 165        # white grid-line threshold on empty scoreboard
-        self.sb_line_min_ratio = 0.70         # min white-pixel fraction along a grid line
-        self.sb_cell_margin = 0.22            # shrink each grid cell 22% inward to avoid cube overhang
+        self.sb_line_min_ratio = 0.67         # min white-pixel fraction along a grid line
+        self.sb_cell_margin = 0.20            # shrink each grid cell 22% inward to avoid cube overhang
         self.sb_l_weight = 0.0                # use pure Lab (a*, b*) chroma so glare & cast shadows vanish
 
     def get_split_dirs(self, split=None):

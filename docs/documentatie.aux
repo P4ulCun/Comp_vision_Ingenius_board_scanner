@@ -1,0 +1,59 @@
+\relax 
+\providecommand \babel@aux [2]{\global \let \babel@toc \@gobbletwo }
+\@nameuse{bbl@beforestart}
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{cava}
+\citation{opencv}
+\babel@aux{romanian}{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Formularea problemei și arhitectura soluției}{1}{section.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Arhitectura sistemului: calibrarea unică pe imaginile auxiliare goale (sus) și procesarea per mutare (jos).}}{1}{figure.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:pipeline}{{1}{1}{Arhitectura sistemului: calibrarea unică pe imaginile auxiliare goale (sus) și procesarea per mutare (jos)}{figure.caption.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Extragerea și redresarea tablei de joc (\texttt  {board\_extraction.py})}{1}{section.2}\protected@file@percent }
+\citation{redblob}
+\citation{redblob}
+\citation{redblob}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Segmentarea $B-R>4$, \texttt  {MORPH\_CLOSE} (astupă fantele) și \texttt  {MORPH\_OPEN} ($15\times 15$).}}{2}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:masca_tabla}{{2}{2}{Segmentarea $B-R>4$, \texttt {MORPH\_CLOSE} (astupă fantele) și \texttt {MORPH\_OPEN} ($15\times 15$)}{figure.caption.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Colțuri sub-pixel \texttt  {fitLine} (stânga) și tabla redresată $1260\times 1260$ (dreapta).}}{2}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:step1_board}{{3}{2}{Colțuri sub-pixel \texttt {fitLine} (stânga) și tabla redresată $1260\times 1260$ (dreapta)}{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Calibrarea grilei hexagonale în coordonate axiale (\texttt  {hex\_grid.py})}{2}{section.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Coordonate axiale $(q, r)$ pentru hexagoane \textit  {pointy-top} (adaptare după \textit  {Red Blob Games} \cite  {redblob}).}}{2}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:axial}{{4}{2}{Coordonate axiale $(q, r)$ pentru hexagoane \textit {pointy-top} (adaptare după \textit {Red Blob Games} \cite {redblob})}{figure.caption.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Cele 91 de celule (cyan), măștile interioare la 70\% (verde) și numerotarea \texttt  {1..85} pe \texttt  {tabla\_joc\_1.jpg}.}}{2}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:step2_grid}{{5}{2}{Cele 91 de celule (cyan), măștile interioare la 70\% (verde) și numerotarea \texttt {1..85} pe \texttt {tabla\_joc\_1.jpg}}{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Ocuparea celulelor și detecția noii piese (\texttt  {occupancy.py})}{2}{section.4}\protected@file@percent }
+\newlabel{eq:pair}{{3}{2}{Ocuparea celulelor și detecția noii piese (\texttt {occupancy.py})}{equation.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Progresia detecției noii piese (contur verde) pe toate cele 20 de mutări ale jocului \texttt  {fake\_test} (20/20 corect).}}{3}{figure.caption.4}\protected@file@percent }
+\newlabel{fig:step34_occ}{{6}{3}{Progresia detecției noii piese (contur verde) pe toate cele 20 de mutări ale jocului \texttt {fake\_test} (20/20 corect)}{figure.caption.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Clasificarea dublă-poartă Culoare + Formă (\texttt  {color\_classifier.py})}{3}{section.5}\protected@file@percent }
+\newlabel{eq:fusion}{{4}{3}{Clasificarea dublă-poartă Culoare + Formă (\texttt {color\_classifier.py})}{equation.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Intervalele HSV calibrate (OpenCV: $H \in [0, 179]$) pentru Poarta A.}}{3}{figure.caption.5}\protected@file@percent }
+\newlabel{tab:hsv}{{1}{3}{Intervalele HSV calibrate (OpenCV: $H \in [0, 179]$) pentru Poarta A}{figure.caption.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Cele 6 șabloane $45\times 45$ mediate din \texttt  {antrenare/}.}}{3}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:templates}{{7}{3}{Cele 6 șabloane $45\times 45$ mediate din \texttt {antrenare/}}{figure.caption.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Ablația ponderilor HSV/Formă pe 2.520 celule (LOGO CV + \texttt  {fake\_test}) și 4 perturbații de stres: alegerea $67/33$ stă central în banda stabilă $55/45\text  {--}75/25$.}}{4}{figure.caption.6}\protected@file@percent }
+\newlabel{fig:ablation}{{8}{4}{Ablația ponderilor HSV/Formă pe 2.520 celule (LOGO CV + \texttt {fake\_test}) și 4 perturbații de stres: alegerea $67/33$ stă central în banda stabilă $55/45\text {--}75/25$}{figure.caption.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Rezultatul end-to-end al Părții 1 (poziții + culori A+T) pe toate cele 20 de mutări din \texttt  {fake\_test} (20/20 corect).}}{4}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:final_colors}{{9}{4}{Rezultatul end-to-end al Părții 1 (poziții + culori A+T) pe toate cele 20 de mutări din \texttt {fake\_test} (20/20 corect)}{figure.caption.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Matricea axială $11 \times 11$ și calculul scorului (\texttt  {scoring.py})}{4}{section.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Maparea bijectivă a grilei hexagonale (stânga) în matricea axială $11 \times 11$ \texttt  {board[r+5, q+5]} (dreapta).}}{4}{figure.caption.8}\protected@file@percent }
+\newlabel{fig:hex_matrix}{{10}{4}{Maparea bijectivă a grilei hexagonale (stânga) în matricea axială $11 \times 11$ \texttt {board[r+5, q+5]} (dreapta)}{figure.caption.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Calibrarea, indexarea și citirea tablelor de scor (\texttt  {scoreboard\_reader.py})}{4}{section.7}\protected@file@percent }
+\newlabel{eq:cielab}{{5}{5}{Calibrarea, indexarea și citirea tablelor de scor (\texttt {scoreboard\_reader.py})}{equation.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Grila $6\times 19$ calibrată pe \texttt  {tabla\_scor\_1.jpg}.}}{5}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:sb_ref}{{11}{5}{Grila $6\times 19$ calibrată pe \texttt {tabla\_scor\_1.jpg}}{figure.caption.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Cele 8 table de scor cu marja minimă din cele 200 (48/48 cuburi detectate exact, inclusiv cuburi rotite sau alăturate pe rândul \texttt  {0}).}}{5}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:sb_tough}{{12}{5}{Cele 8 table de scor cu marja minimă din cele 200 (48/48 cuburi detectate exact, inclusiv cuburi rotite sau alăturate pe rândul \texttt {0})}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Rezultate experimentale și sinteză parametri}{5}{section.8}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Rezultatele validării complete (punctaj oficial și marje minime măsurate).}}{5}{table.caption.10}\protected@file@percent }
+\newlabel{tab:results}{{2}{5}{Rezultatele validării complete (punctaj oficial și marje minime măsurate)}{table.caption.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Parametrii cheie din \texttt  {src/parameters.py} pentru reproducerea completă a soluției.}}{5}{table.caption.11}\protected@file@percent }
+\newlabel{tab:params}{{3}{5}{Parametrii cheie din \texttt {src/parameters.py} pentru reproducerea completă a soluției}{table.caption.11}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Utilizarea instrumentelor de inteligență artificială și concluzii}{5}{section.9}\protected@file@percent }
+\bibcite{redblob}{1}
+\bibcite{opencv}{2}
+\bibcite{cava}{3}
+\gdef \@abspage@last{6}

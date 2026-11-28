@@ -1,0 +1,466 @@
+% !TEX program = pdflatex
+% ==============================================================================
+% Documentatie tehnica concisa (4-5 pagini) -- CAVA 2026, Tema 1 (Ingenious)
+% Compatibil direct cu Overleaf (pdfLaTeX / XeLaTeX / LuaLaTeX).
+% ==============================================================================
+
+\documentclass[10pt,a4paper]{article}
+
+% --- Limba romana, fonturi si tipografie ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[romanian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{csquotes}
+
+% --- Paginare compacta (target: 4-5 pagini A4) ---
+\usepackage[a4paper, top=1.4cm, bottom=1.45cm, left=1.55cm, right=1.55cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.06}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.35em, topsep=2pt}
+
+% --- Matematica, tabele si grafice ---
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+
+% --- Blocuri de cod Python compacte ---
+\usepackage{listings}
+
+% --- Linkuri si referinte (ultimul pachet) ---
+\usepackage[
+    colorlinks=true,
+    linkcolor=accentBlue,
+    citecolor=accentBlue,
+    urlcolor=accentBlue,
+    pdftitle={Calculator automat de scor pentru jocul Ingenious -- CAVA Tema 1},
+    pdfauthor={[NUME PRENUME]}
+]{hyperref}
+
+% --- Cale flexibila pentru imagini (merge din docs/, radacina sau Overleaf) ---
+\graphicspath{{../poze_progres/}{poze_progres/}{./}}
+
+% --- Paleta academica ---
+\definecolor{navyTitle}{HTML}{133146}
+\definecolor{accentBlue}{HTML}{1B4965}
+\definecolor{softBg}{HTML}{F4F7FA}
+\definecolor{codeBg}{HTML}{F7F9FB}
+\definecolor{codeBorder}{HTML}{D3DEE8}
+\definecolor{codeKeyword}{HTML}{1B4965}
+\definecolor{codeComment}{HTML}{5C6B78}
+\definecolor{codeString}{HTML}{2A6F4E}
+\definecolor{aiBg}{HTML}{FCF9F2}
+\definecolor{aiBorder}{HTML}{C99A3B}
+
+% --- Spatiere compacta si eleganta ---
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\intextsep}{5pt plus 1pt minus 1pt}
+\setlength{\textfloatsep}{6pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1pt}
+
+\titleformat{\section}{\normalsize\bfseries\color{navyTitle}}{\thesection.}{0.45em}{}[\vspace{1pt}\titlerule]
+\titlespacing*{\section}{0pt}{7pt}{3.5pt}
+\titleformat{\subsection}{\small\bfseries\color{accentBlue}}{\thesubsection}{0.45em}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+
+\captionsetup{
+    font=scriptsize,
+    labelfont={bf, color=navyTitle},
+    textfont=it,
+    margin=4pt
+}
+
+% --- Configurare listings pentru Python ---
+\lstdefinestyle{pythonCompact}{
+    language=Python,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\bfseries\color{codeKeyword},
+    commentstyle=\itshape\color{codeComment},
+    stringstyle=\color{codeString},
+    backgroundcolor=\color{codeBg},
+    frame=single,
+    rulecolor=\color{codeBorder},
+    framesep=3pt,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=3pt,
+    belowskip=3pt,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    literate=
+        {ă}{{\u{a}}}1 {â}{{\^{a}}}1 {î}{{\^{i}}}1
+        {ș}{{\textcommabelow{s}}}1 {ț}{{\textcommabelow{t}}}1
+        {Ă}{{\u{A}}}1 {Â}{{\^{A}}}1 {Î}{{\^{I}}}1
+        {Ș}{{\textcommabelow{S}}}1 {Ț}{{\textcommabelow{T}}}1
+}
+\lstset{style=pythonCompact}
+
+% --- Antet si subsol ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\scriptsize\color{codeComment}CAVA 2026 -- Tema 1: Calculator automat de scor pentru jocul \textit{Ingenious}}
+\fancyhead[R]{\scriptsize\color{codeComment}\texttt{[GRUPA\_NUME\_PRENUME]}}
+\fancyfoot[C]{\scriptsize\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% ==============================================================================
+\begin{document}
+\thispagestyle{plain}
+
+% --- ANTET ACADEMIC COMPACT (stil lucrare / raport de cercetare) ---
+\begin{center}
+    {\footnotesize\textsc{Universitatea din București $\cdot$ Facultatea de Matematică și Informatică $\cdot$ Departamentul de Informatică}}\\[2pt]
+    {\footnotesize\color{accentBlue}\bfseries CONCEPTE ȘI APLICAȚII ÎN VEDEREA ARTIFICIALĂ (CAVA 2026) -- TEMA 1}\\[4pt]
+    \rule{\linewidth}{0.9pt}\\[4pt]
+    {\Large\bfseries\color{navyTitle} Calculator Automat de Scor pentru Jocul \textit{Ingenious} prin Vedere Artificială Clasică}\\[3pt]
+    {\footnotesize Student: \textbf{\texttt{[NUME PRENUME]}} (\texttt{[GRUPA]}) \quad|\quad Cadre didactice: Alexandra Diaconu, Bogdan Alexe, Radu Ionescu \quad|\quad Noiembrie 2026}\\[2pt]
+    \rule{\linewidth}{0.9pt}
+\end{center}
+
+\vspace{2pt}
+\setlength{\fboxsep}{5pt}
+\noindent\fcolorbox{codeBorder}{softBg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+\footnotesize
+\textbf{\color{navyTitle}Rezumat.}
+Lucrarea descrie un sistem automat de calcul al scorului pentru jocul \textit{Ingenious} (2 jucători), bazat exclusiv pe metode clasice de vedere artificială (\texttt{opencv-python}, \texttt{numpy}, fără rețele neuronale). Pentru fiecare secvență de mutări \texttt{g\_ii.jpg} ($1844 \times 3720$), sistemul detectează pozițiile celor două segmente noi (\texttt{1..85}), clasifică simbolurile în cele 6 clase (\texttt{R, G, O, B, Y, P}), calculează punctajul mutării și asociază scorul cumulat al jucătorului activ cu imaginea corespunzătoare din \texttt{table-scor/} (200 candidate). Soluția combină segmentarea prin temperatură de culoare ($B - R > 4$), colțuri sub-pixel prin \texttt{cv.fitLine}, coordonate axiale hexagonale $(q, r)$, selecție de perechi adiacente, clasificare dublă-poartă HSV + \textit{template matching} ($67/33$ prin \textit{z-score}), simulare pe matrice axială $11 \times 11$ și citire a tablelor de scor prin cromă pură CIELAB $(a^*, b^*)$. Pe \texttt{antrenare} (100 mutări) obținem \textbf{8.00 / 8.00 (100\%)}, iar pe \texttt{fake\_test} (20 mutări, cu \texttt{evalueaza\_solutie.py}) \textbf{1.60 / 1.60 (100\%)}, cu \textbf{200 / 200} table de scor unice.
+\end{minipage}%
+}
+
+% ------------------------------------------------------------------------------
+\section{Formularea problemei și arhitectura soluției}
+% ------------------------------------------------------------------------------
+
+În varianta în 2 jucători a jocului \textit{Ingenious}, tabla este un hexagon regulat cu latura de 6 celule (rază axială $R = 5$, \textbf{91 celule}): \textbf{85 celule albe jucabile} (\texttt{1..85}, rând cu rând) și \textbf{6 colțuri imprimate} (\texttt{R} roșu, \texttt{G} verde, \texttt{O} portocaliu, \texttt{B} albastru, \texttt{Y} galben, \texttt{P} mov). La fiecare mutare (impare $\rightarrow$ Jucătorul 1, pare $\rightarrow$ Jucătorul 2), se adaugă o piesă din două segmente adiacente. Fiecare segment punctează independent pe cele 6 direcții drepte ale grilei folosind exclusiv celulele ocupate \emph{anterior} mutării (fără auto-punctare), iar scorurile cumulate (plafonate la \texttt{18}) sunt afișate pe o tablă cu 6 coloane și 19 rânduri (\texttt{0..18}).
+
+Deoarece evaluarea din \texttt{evalueaza\_solutie.py} este binară per imagine (\texttt{0.03} poziții, \texttt{0.01} culori, \texttt{0.02} scor mutare, \texttt{0.02} tablă scor), iar o singură eroare corupe starea tuturor mutărilor ulterioare, fiecare etapă optimizează \textbf{marja de decizie}. Codul de producție este modularizat în \texttt{src/}: \texttt{parameters.py} (toți parametrii), \texttt{run\_project.py} (orchestrare CLI), \texttt{board\_extraction.py}, \texttt{hex\_grid.py}, \texttt{occupancy.py}, \texttt{color\_classifier.py}, \texttt{scoring.py}, \texttt{scoreboard\_reader.py}, \texttt{utils.py} și \texttt{evaluate.py}. Fluxul separă \textbf{calibrarea unică} pe imaginile auxiliare goale de \textbf{procesarea per imagine} (Figura~\ref{fig:pipeline}), fiind inspirat din Laboratoarele 6 și 7 \cite{cava}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle, rounded corners=3pt, draw=accentBlue, thick, fill=softBg,
+                text width=2.85cm, minimum height=0.88cm, align=center, font=\scriptsize},
+    calib/.style={rectangle, rounded corners=3pt, draw=aiBorder, thick, fill=aiBg,
+                  text width=5.6cm, minimum height=0.55cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=1.8mm]}, thick, color=accentBlue},
+    darr/.style={-{Stealth[length=1.6mm]}, dashed, thick, color=aiBorder}
+]
+    \node[calib] (c1) {\textbf{Calibrare 1$\times$ tablă:} \texttt{tabla\_joc\_1.jpg} $\rightarrow$ 91 celule + șabloane $45\times 45$};
+    \node[calib, right=1.1cm of c1] (c2) {\textbf{Calibrare 1$\times$ scor:} \texttt{tabla\_scor\_1.jpg} $\rightarrow$ grilă $6\times 19$ + index 200 table};
+
+    \node[box, below=0.52cm of c1, xshift=-2.85cm] (s1) {\textbf{1. Extragere tablă}\\ $B-R>4$, \texttt{fitLine}, $1260^2$};
+    \node[box, right=0.35cm of s1] (s2) {\textbf{2. Ocupare \& piesă}\\ non-alb (70\%) + pereche};
+    \node[box, right=0.35cm of s2] (s3) {\textbf{3. Culoare A+T}\\ HSV + șabloane ($67/33$)};
+    \node[box, right=0.35cm of s3] (s4) {\textbf{4. Scor axial}\\ matrice $11\times 11$ + cumulat};
+    \node[box, right=0.35cm of s4] (s5) {\textbf{5. Mapare scor}\\ CIELAB $(a^*,b^*)$, $O(1)$};
+
+    \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3); \draw[arr] (s3) -- (s4); \draw[arr] (s4) -- (s5);
+    \draw[darr] (c1.south) -- ++(0,-0.22) -| (s2.north);
+    \draw[darr] (c1.south) -- ++(0,-0.22) -| (s3.north);
+    \draw[darr] (c2.south) -- ++(0,-0.22) -| (s5.north);
+\end{tikzpicture}
+\caption{Arhitectura sistemului: calibrarea unică pe imaginile auxiliare goale (sus) și procesarea per mutare (jos).}
+\label{fig:pipeline}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Extragerea și redresarea tablei de joc (\texttt{board\_extraction.py})}
+% ------------------------------------------------------------------------------
+
+Pragurarea în tonuri de gri eșuează deoarece reflexia din colțul dreapta-sus ridică luminozitatea cartonului negru ($V \approx 126$) peste masa de lemn umbrită de jos ($V \approx 108$). Separăm în schimb după \textbf{temperatura culorii} ($B - R$): lemnul este cald (99\% din pixeli au $B - R \le -4$), iar tabla este rece (95\% din ramă are $B - R \ge +12$). Mai mult, reflexia albă adaugă o constantă $\Delta$ egală pe canale, care se anulează: $(B + \Delta) - (R + \Delta) = B - R$. Pragul \texttt{br\_diff\_threshold = 4} cade exact la mijlocul văii $[-4, +12]$ (cu cast la \texttt{np.int16} pentru a preveni \textit{underflow}-ul pe \texttt{uint8}).
+
+Asupra măștii binare aplicăm \texttt{MORPH\_CLOSE} ($15 \times 15$, astupă fantele decupate de pe marginile tablei) și \texttt{MORPH\_OPEN} ($15 \times 15$, elimină zgomotul izolat de pe masă), obținând o siluetă compactă (Figura~\ref{fig:masca_tabla}). Extragem conturul extern maxim cu \texttt{cv.findContours(..., RETR\_EXTERNAL, CHAIN\_APPROX\_NONE)} (golurile interne date de piesele calde sunt ignorate automat) și găsim colțurile brute prin extremele $x + y$ (min=\texttt{TL}, max=\texttt{BR}) și $y - x$ (min=\texttt{TR}, max=\texttt{BL}). Pentru a elimina oscilația de 5--7 px a colțurilor rotunjite, selectăm pe fiecare dintre cele 4 laturi $(p_1, p_2)$ doar pixelii din banda centrală de \textbf{76\%} (\texttt{edge\_trim\_ratio = 0.12}) și distanță perpendiculară $< 3\%$ (\texttt{edge\_perp\_ratio = 0.03}), ajustăm 4 drepte robuste prin \texttt{cv.fitLine(..., DIST\_HUBER, 0, 0.01, 0.01)} \cite{opencv} (cu \textit{fallback} dacă sunt $< 67$ inlieri) și le intersectăm pentru colțuri sub-pixel. Redresarea \texttt{cv.warpPerspective} la $1260 \times 1260$ (raport fizic măsurat $[0.9986, 1.0002]$) produce un pas de exact \texttt{67.00 px}/celulă și ridică corelația de aliniere de la $0.906$ la \textbf{0.981} (min $0.949$; Figura~\ref{fig:step1_board}).
+
+\begin{lstlisting}
+b, _, r = cv.split(image)
+mask = ((b.astype(np.int16) - r.astype(np.int16)) > 4).astype(np.uint8) * 255
+kernel = cv.getStructuringElement(cv.MORPH_RECT, (15, 15))
+mask = cv.morphologyEx(cv.morphologyEx(mask, cv.MORPH_CLOSE, kernel), cv.MORPH_OPEN, kernel)
+# Pe fiecare latura (p1, p2): proj in (0.12L, 0.88L) & perp < 0.03L -> cv.fitLine(DIST_HUBER) -> intersectii -> warp(1260x1260)
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.52\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=3.5cm, keepaspectratio]{masca_tabla.jpg}
+    \caption{Segmentarea $B-R>4$, \texttt{MORPH\_CLOSE} (astupă fantele) și \texttt{MORPH\_OPEN} ($15\times 15$).}
+    \label{fig:masca_tabla}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.46\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=3.5cm, keepaspectratio]{step1_board_detection.jpg}
+    \caption{Colțuri sub-pixel \texttt{fitLine} (stânga) și tabla redresată $1260\times 1260$ (dreapta).}
+    \label{fig:step1_board}
+\end{minipage}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Calibrarea grilei hexagonale în coordonate axiale (\texttt{hex\_grid.py})}
+% ------------------------------------------------------------------------------
+
+Grila folosește \textbf{coordonate axiale $(q, r)$} pentru hexagoane \textit{pointy-top} (Figura~\ref{fig:axial}), modelate după ghidul \textit{Red Blob Games} \cite{redblob}, unde toate cele 6 direcții drepte au pași constanți $\mathcal{D} = \{(1,0), (-1,0), (0,1), (0,-1), (1,-1), (-1,1)\}$, fără ramificații după paritatea rândului. Cele 6 simboluri imprimate au coordonatele: \texttt{R}$(0,-5)$, \texttt{G}$(5,-5)$, \texttt{P}$(-5,0)$, \texttt{B}$(5,0)$, \texttt{Y}$(-5,5)$, \texttt{O}$(0,5)$.
+
+Calibrarea rulează \textbf{o singură dată} pe tabla goală redresată (\texttt{tabla\_joc\_1.jpg}) --- nu per mutare, deoarece piesele negre plasate ulterior ar masca cele 6 repere. Pragurăm \texttt{gray < 90}, aplicăm \texttt{MORPH\_CLOSE} eliptic ($k \approx 0.7\%$ din $1260$, curățând liniile subțiri ce taie \texttt{P} și \texttt{B}), filtrăm contururile după aria unui hexagon ($0.14\%\text{--}0.38\%$ din $1260^2$) în interiorul marginii de $15\%$ și calculăm centroizii prin \textbf{momente de imagine} (\texttt{cv.moments}: $c_x = m_{10}/m_{00}$, $c_y = m_{01}/m_{00}$), mai robuste la zgomot decât dreptunghiul încadrator. Sortăm cele 6 puncte pe perechi (sus, mijloc, jos; stânga--dreapta) și ajustăm transformarea afină prin cele mai mici pătrate (\texttt{np.linalg.lstsq}):
+\begin{equation}
+    [q_i,\ r_i,\ 1] \cdot C = [x_i,\ y_i], \quad i = 1,\dots,6 \implies dx = 67.00\text{ px},\ dy = 57.95\text{ px},\ \text{eroare max } 0.37\text{ px}.
+\end{equation}
+Primele două linii ale lui $C \in \mathbb{R}^{3\times 2}$ dau pașii unitari pe $(q, r)$, iar $C[2]$ dă originea $(0,0)$. Proiectăm toate cele 91 de hexagoane ($R_{\text{hex}} = dx/\sqrt{3} \approx 38.68\text{ px}$), le micșorăm la \textbf{70\%} (\texttt{inner\_mask\_ratio = 0.70}, tampon de $\approx 10\text{ px}$ pe fiecare latură contra decalărilor fizice) și \textbf{cache-uim pixelii} \texttt{cell\_pixels[cid]} din masca $1260 \times 1260$ pentru interogare rapidă la fiecare mutare (Figura~\ref{fig:step2_grid}).
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=4.4cm, keepaspectratio]{axial_coordinates.jpg}
+    \caption{Coordonate axiale $(q, r)$ pentru hexagoane \textit{pointy-top} (adaptare după \textit{Red Blob Games} \cite{redblob}).}
+    \label{fig:axial}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=4.4cm, keepaspectratio]{step2_hexagon_mask_position.jpg}
+    \caption{Cele 91 de celule (cyan), măștile interioare la 70\% (verde) și numerotarea \texttt{1..85} pe \texttt{tabla\_joc\_1.jpg}.}
+    \label{fig:step2_grid}
+\end{minipage}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Ocuparea celulelor și detecția noii piese (\texttt{occupancy.py})}
+% ------------------------------------------------------------------------------
+
+Celulele goale sunt albe-albăstrui ($V \approx 190\text{--}250$, $S \approx 10\text{--}45$), pe când piesele plasate sunt hexagoane negre ($V < 140$, inclusiv sub glare) cu simboluri saturate ($S > 75$). Scorul de ocupare al celulei $i$ este \textbf{fracția de pixeli non-albi} din masca interioară de 70\%:
+\begin{equation}
+    s_i = \operatorname{mean}_{(x,y) \in \Omega_i}\!\bigl[(V < 140) \lor (S > 75)\bigr].
+\end{equation}
+Pe toate cele \textbf{10.200 de celule} (120 imagini), celulele goale cad în $[0.000, 0.049]$, iar cele ocupate în $[0.555, 0.890]$ --- un \textbf{gol liber de 0.507} (pragul de verificare \texttt{0.25} separă exact $120/120$ table). Dintre toate perechile adiacente libere $(a, b)$ neincluse în \texttt{occupied\_prev} (cu $a < b$ pentru a evita duplicatele), selectăm perechea ce maximizează:
+\begin{equation}
+    \text{pair\_score}(a, b) = \min(s_a, s_b) + 0.5 \cdot (s_a + s_b).
+    \label{eq:pair}
+\end{equation}
+În~\eqref{eq:pair}, termenul $\min(s_a, s_b)$ acționează ca poartă logică \textbf{ȘI} (blochează fals-pozitivele în care o celulă ocupată s-ar cupla cu un vecin gol umbrit), iar media recompensează perechile cu scor ridicat pe ambele segmente. Rezultat: \textbf{100/100} \texttt{train} (marjă min. pe celulă \texttt{0.550}, pe pereche \texttt{0.865}) și \textbf{20/20} \texttt{fake\_test} (marjă min. \texttt{0.610}; Figura~\ref{fig:step34_occ}).
+
+\begin{lstlisting}
+hsv = cv.cvtColor(warped_board, cv.COLOR_BGR2HSV)
+non_white = (hsv[:, :, 2] < 140) | (hsv[:, :, 1] > 75)
+scores = {cid: float(np.mean(non_white[ys, xs])) for cid, (ys, xs) in grid['cell_pixels'].items() if isinstance(cid, int)}
+# Maximizam min(scores[a], scores[b]) + 0.5*(scores[a] + scores[b]) peste toate perechile adiacente libere (a < b)
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth, height=4.7cm, keepaspectratio]{step3-4_detect_new_piece.jpg}
+    \caption{Progresia detecției noii piese (contur verde) pe toate cele 20 de mutări ale jocului \texttt{fake\_test} (20/20 corect).}
+    \label{fig:step34_occ}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Clasificarea dublă-poartă Culoare + Formă (\texttt{color\_classifier.py})}
+% ------------------------------------------------------------------------------
+
+Pentru fiecare segment nou extragem un patch extins de $81 \times 81\text{ px}$ (\texttt{patch\_half\_size = 40}, absorbind deplasări manuale de $\pm 12\text{ px}$) și combinăm două porți complementare din Laboratoarele 6 și 7:
+\begin{itemize}
+    \item \textbf{Construirea șabloanelor ($45 \times 45$ din \texttt{antrenare/}):} din cele 2.100 de celule etichetate din \texttt{antrenare/} (279--430/clasă; \texttt{fake\_test} neatins), localizăm în discul de rază $28\text{ px}$ centroidul celor mai luminoși 22\% pixeli $V$ ($V \ge 110$), decupăm pătratul grayscale recentrat $45 \times 45$ și medierea per clasă produce cele 6 șabloane din \texttt{src/templates/*.png} (Figura~\ref{fig:templates}).
+    \item \textbf{Poarta A --- Culoare HSV (Lab 7):} pentru fiecare culoare $c$, aplicăm \texttt{cv.inRange} în intervalul din Tabelul~\ref{tab:hsv} (pentru Roșu, \texttt{hsv\_mask\_with\_wrap} reunește $[164,179] \cup [0,5]$) și calculăm \textbf{fracția de pixeli din discul $r = 28\text{ px}$} care satisfac masca. Calibrarea cu trackbar (\texttt{B: LS=67, LV=130}) elimină reflexiile și fondul albăstrui, scăzând fals-pozitivele pe Albastru de $\approx 10\times$ ($6.81\% \rightarrow 0.73\%$).
+    \item \textbf{Poarta T --- Formă (Lab 6):} glisăm fiecare șablon $45 \times 45$ pe patch-ul grayscale $81 \times 81$ cu \texttt{cv.matchTemplate(..., TM\_CCOEFF\_NORMED)} și luăm maximul (\texttt{minMaxLoc}), compensând automat decalările ($\pm 18\text{ px}$). Forma separă \textbf{100.0\%} clasele distincte \texttt{\{R, B, P\}} indiferent de iluminare, confundând doar discurile pline \texttt{\{G, O, Y\}} (pe care HSV le separă masiv: $O \approx 15$, $Y \approx 31$, $G \approx 53$).
+    \item \textbf{Fuziunea prin \textit{z-score} ($67/33$):} deoarece scările diferă ($[0,1]$ vs. $[-1,1]$), standardizăm fiecare vector de 6 scoruri și le combinăm:
+\end{itemize}
+\begin{equation}
+    z(\mathbf{v})_i = \frac{v_i - \mu(\mathbf{v})}{\sigma(\mathbf{v})}, \qquad
+    \mathbf{s}_{\text{fuz}} = 0.67 \cdot z(\mathbf{s}_{\text{HSV}}) + 0.33 \cdot z(\mathbf{s}_{\text{formă}}), \qquad
+    \hat{c} = \arg\max_c s_{\text{fuz}, c}.
+    \label{eq:fusion}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[c]{0.55\textwidth}
+    \centering
+    \captionof{table}{Intervalele HSV calibrate (OpenCV: $H \in [0, 179]$) pentru Poarta A.}
+    \label{tab:hsv}
+    \scriptsize
+    \begin{tabular}{@{}llcc@{}}
+    \toprule
+    \textbf{Clasă} & \textbf{Simbol} & \textbf{(LH, LS, LV)} & \textbf{(UH, US, UV)} \\
+    \midrule
+    \texttt{R} (Roșu) & Stea 12 raze & \texttt{(164, 60, 90)} & \texttt{(5, 255, 255)}$^*$ \\
+    \texttt{G} (Verde) & Sferă & \texttt{(41, 55, 110)} & \texttt{(75, 255, 255)} \\
+    \texttt{O} (Portoc.) & Hexagon & \texttt{(6, 65, 110)} & \texttt{(23, 255, 255)} \\
+    \texttt{B} (Albastru) & Stea 6 colțuri & \texttt{(85, 67, 130)} & \texttt{(120, 255, 255)} \\
+    \texttt{Y} (Galben) & Soare zimțat & \texttt{(24, 65, 130)} & \texttt{(40, 255, 255)} \\
+    \texttt{P} (Mov) & Inel gol & \texttt{(135, 50, 90)} & \texttt{(163, 255, 255)} \\
+    \bottomrule
+    \multicolumn{4}{@{}l@{}}{\tiny $^*$Roșu: $\text{LH} > \text{UH}$ activează reuniunea $[164,179] \cup [0,5]$.}
+    \end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.43\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=2.6cm, keepaspectratio]{symbol_templates.jpg}
+    \caption{Cele 6 șabloane $45\times 45$ mediate din \texttt{antrenare/}.}
+    \label{fig:templates}
+\end{minipage}
+\end{figure}
+
+Un studiu de ablație pe toate cele \textbf{2.520 celule ocupate} (5-fold \textit{Leave-One-Game-Out} CV pe \texttt{antrenare} + \texttt{fake\_test}, cu 4 perturbații de stres: glare 45\% alb, subexpunere $0.5\times$, balans de alb cald și shift $+12\text{ px}$; Figura~\ref{fig:ablation}) confirmă zona optimă stabilă $55/45\text{--}75/25$: doar forma obține $70.0\%$, doar HSV scade la $67.4\%$ pe glare/umbre, pe când \textbf{67/33} din~\eqref{eq:fusion} obține \textbf{100.0\%} pe date reale (marjă minimă $+1.53\sigma$, acord de grup $240/240$, \textbf{2.520/2.520} celule corecte; Figura~\ref{fig:final_colors}) și $84.49\%$ medie pe testele extreme.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth, height=4.4cm, keepaspectratio]{gate_weights_ablation.png}
+    \caption{Ablația ponderilor HSV/Formă pe 2.520 celule (LOGO CV + \texttt{fake\_test}) și 4 perturbații de stres: alegerea $67/33$ stă central în banda stabilă $55/45\text{--}75/25$.}
+    \label{fig:ablation}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth, height=4.5cm, keepaspectratio]{final_detection_new_piece_and_colors.jpg}
+    \caption{Rezultatul end-to-end al Părții 1 (poziții + culori A+T) pe toate cele 20 de mutări din \texttt{fake\_test} (20/20 corect).}
+    \label{fig:final_colors}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Matricea axială $11 \times 11$ și calculul scorului (\texttt{scoring.py})}
+% ------------------------------------------------------------------------------
+
+Starea jocului se stochează într-o matrice NumPy $11 \times 11$ (\texttt{board[r + 5, q + 5]}), inițializată cu cele 6 simboluri imprimate; cele 30 de poziții din afara hexagonului ($|q + r| > 5$) rămân \texttt{''}, oprind natural parcurgerea pe cele 6 direcții $\mathcal{D}$ (Figura~\ref{fig:hex_matrix}). Pentru a respecta regula de ne-autopunctare, ambele segmente ale mutării se punctează pe \texttt{board} \emph{înainte} de a le scrie în matrice:
+
+\begin{lstlisting}
+for cid, col in segments:  points_by_color[col] += score_segment(board, cid, col, grid) # 1. Punctam inainte
+for cid, col in segments:  q, r = grid['id_to_coord'][cid]; board[r + 5, q + 5] = col   # 2. Scriem piesa
+\end{lstlisting}
+
+Scorul mutării se afișează în ordinea \texttt{R G O B Y P} (sau \texttt{-} la 0 puncte, ex. \texttt{fake\_test/1\_06}), iar scorurile cumulate per jucător se actualizează alternativ și se plafonează la \texttt{18}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth, height=4.4cm, keepaspectratio]{hex_matrix_mapping.png}
+    \caption{Maparea bijectivă a grilei hexagonale (stânga) în matricea axială $11 \times 11$ \texttt{board[r+5, q+5]} (dreapta).}
+    \label{fig:hex_matrix}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Calibrarea, indexarea și citirea tablelor de scor (\texttt{scoreboard\_reader.py})}
+% ------------------------------------------------------------------------------
+
+Nu folosim nicio mapare hardcodată: \texttt{index\_scoreboard\_pool} scanează o dată per rulare folderul \texttt{table-scor/} al setului curent și construiește dicționarul \texttt{\{vector\_scor: [fisier.jpg]\}}. Fiecare tablă de scor se redresează la $400 \times 1000$ reutilizând \texttt{segment\_board\_mask} ($B - R > 4$) + \texttt{fitLine} (raport aspect $[0.3986, 0.4002]$ pe toate 202 imagini, compensând deplasările de $80\text{--}130\text{ px}$).
+
+\textbf{Calibrarea unică a grilei $6 \times 19$:} rulează o dată pe \texttt{tabla\_scor\_1.jpg} (Figura~\ref{fig:sb_ref}) --- nu pe fiecare fotografie, deoarece cuburile 3D așezate pe același rând (ex. 4--6 cuburi pe rândul \texttt{0}) acoperă liniile albe orizontale. Decupăm antetul și simbolurile inferioare (\texttt{gray[40 : h - 80, :]}), pragurăm liniile albe (\texttt{gray > 165}, între fondul celulelor $\le 125$ și liniile albe $\approx 200\text{--}247$), selectăm coloanele cu fracție $> 0.67$ (\texttt{sb\_line\_min\_ratio}) și grupăm benzile separate prin $\le 4\text{ px}$ (\texttt{np.diff > 4}) pentru a obține exact \textbf{7 linii verticale}. Repetăm orizontal în interiorul grilei găsite (\texttt{[x\_0 + 5, x\_6 - 5]}), filtrând \texttt{15 < y < h - 50} pentru a obține exact \textbf{20 linii orizontale}. Inversăm rândurile (\texttt{score = 18 - row\_idx}) și micșorăm fiecare căsuță cu \textbf{20\%} spre interior (\texttt{sb\_cell\_margin = 0.20}, $\approx 9\text{--}10\text{ px}$ tampon contra liniilor albe, chenarelor de pe rândul \texttt{0} și depășirii 3D a cuburilor).
+
+\textbf{Detecția cuburilor în spațiul CIELAB ($L^*, a^*, b^*$):} în CIELAB, $L^*$ este luminozitatea pură, $a^*$ axa verde$\leftrightarrow$roșu, iar $b^*$ axa albastru$\leftrightarrow$galben. Spre deosebire de HSV (unde $H$ este circular și zgomotos pe gri închis, iar $S$ crește fals în umbre) sau RGB, CIELAB permite medieri, scăderi și distanță euclidiană fără praguri calibrate per culoare. Pe \texttt{tabla\_scor\_1.jpg} salvăm \textit{baseline}-ul \texttt{ref\_means} $(6, 19, 3)$ (media $[L, a, b]$ pe fiecare celulă goală). Pentru fiecare tablă din \texttt{table-scor/} și fiecare coloană $c \in \{0,\dots,5\}$, calculăm mediile $\mathbf{M}_c \in \mathbb{R}^{19\times 3}$ și aplicăm:
+\begin{equation}
+    \Delta^{(1)}_c = \mathbf{M}_c - \texttt{ref\_means}[c], \qquad
+    \Delta_c = \Delta^{(1)}_c - \operatorname{median}\!\bigl(\Delta^{(1)}_c,\ \text{axis}=0\bigr), \qquad
+    d_c(s) = \sqrt{\Delta a_c(s)^2 + \Delta b_c(s)^2 + w_L \Delta L_c(s)^2},
+    \label{eq:cielab}
+\end{equation}
+cu $w_L = \texttt{sb\_l\_weight} = 0.0$ și scorul coloanei $s^*_c = \arg\max_s d_c(s)$. În~\eqref{eq:cielab}, scăderea \texttt{ref\_means} anulează marcajele statice (chenarele colorate de pe rândul \texttt{0} și liniile roșii); scăderea \textbf{medianei} (18/19 celule sunt goale, deci cubul unic nu afectează mediana) re-centrează fundalul gol al pozei curente în $(0, 0)$ --- esențial deoarece o derivă de balans de alb opusă culorii cubului ar împinge cubul spre $(0, 0)$ și ar inversa $\arg\max$-ul distanței! Eliminarea $L^*$ ($w_L = 0.0$) anulează reflexia de pe rândul \texttt{18} și umbrele de sub cubul mov (ridicând acuratețea de la $92/100$ la \textbf{100\%}). Căutarea folosește potrivire exactă în dicționar (cu \textit{fallback} $L_1$, niciodată declanșat): \textbf{200/200} vectori unici, \textbf{0 coliziuni}, marjă min. $5.0$ ($1.53\times$; Figura~\ref{fig:sb_tough}).
+
+\begin{lstlisting}
+lab = cv.cvtColor(sb_warped, cv.COLOR_BGR2LAB).astype(np.float32)
+for col_idx in range(6):
+    means = np.array([lab[y1:y2, x1:x2].reshape(-1, 3).mean(axis=0)
+                      for s in range(19) for (y1, y2, x1, x2) in [sb_grid['cell_boxes'][(col_idx, s)]]])
+    delta = means - sb_grid['ref_means'][col_idx]
+    delta = delta - np.median(delta, axis=0)         # re-centreaza cele 18 celule goale in (0,0)
+    dists = np.sqrt(delta[:, 1]**2 + delta[:, 2]**2) # w_L = 0.0 -> croma pura (a*, b*)
+    scores.append(int(np.argmax(dists)))
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.26\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=4.7cm, keepaspectratio]{reference_score_detection.jpg}
+    \caption{Grila $6\times 19$ calibrată pe \texttt{tabla\_scor\_1.jpg}.}
+    \label{fig:sb_ref}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.72\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=4.7cm, keepaspectratio]{toughest_8_score_board_detections.jpg}
+    \caption{Cele 8 table de scor cu marja minimă din cele 200 (48/48 cuburi detectate exact, inclusiv cuburi rotite sau alăturate pe rândul \texttt{0}).}
+    \label{fig:sb_tough}
+\end{minipage}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Rezultate experimentale și sinteză parametri}
+% ------------------------------------------------------------------------------
+
+Tabelul~\ref{tab:results} rezumă validarea completă pe \texttt{antrenare} și \texttt{fake\_test} (verificat într-un mediu curat Python 3.10 cu \texttt{evalueaza\_solutie.py}), iar Tabelul~\ref{tab:params} centralizează parametrii necesari reproducerii exacte a soluției.
+
+\begin{table}[H]
+\centering
+\caption{Rezultatele validării complete (punctaj oficial și marje minime măsurate).}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Set de date} & \textbf{Poziții (0.03)} & \textbf{Culori (0.01)} & \textbf{Scor (0.02)} & \textbf{Tablă scor (0.02)} & \textbf{Total} & \textbf{Marje min. (ocup. / cul. / scor)} \\
+\midrule
+\texttt{antrenare} (5 jocuri, 100 mut.) & \textbf{100 / 100} & \textbf{100 / 100} & \textbf{100 / 100} & \textbf{100 / 100} & \textbf{8.00 / 8.00} & $0.550$ / $1.49\sigma$ / $5.0$ ($1.53\times$) \\
+\texttt{fake\_test} (1 joc, 20 mut.) & \textbf{20 / 20} & \textbf{20 / 20} & \textbf{20 / 20} & \textbf{20 / 20} & \textbf{1.60 / 1.60} & $0.610$ / $1.59\sigma$ / $5.0$ (acord A/T 100\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Parametrii cheie din \texttt{src/parameters.py} pentru reproducerea completă a soluției.}
+\label{tab:params}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}llX | llX@{}}
+\toprule
+\textbf{Parametru} & \textbf{Val.} & \textbf{Rol} & \textbf{Parametru} & \textbf{Val.} & \textbf{Rol} \\
+\midrule
+\texttt{br\_diff\_threshold} & \texttt{4} & Mijloc vale $[-4, +12]$ în $B-R$ & \texttt{patch / tpl\_half} & \texttt{40 / 22} & Patch $81^2$, șabloane $45^2$ \\
+\texttt{morph\_kernel\_size} & \texttt{15} & Close+Open $15^2$ (fante/zgomot) & \texttt{color / shape\_w} & \texttt{0.67 / 0.33} & Fuziune \textit{z-score} A+T \\
+\texttt{edge\_trim / perp} & \texttt{0.12 / 0.03} & Bandă 76\%, $\pm 3\%$ pt. \texttt{fitLine} & \texttt{sb\_width / height} & \texttt{400 / 1000} & Redresare tablă de scor \\
+\texttt{board\_size} & \texttt{1260} & Warp $1:1$ ($dx = 67.00\text{ px}$) & \texttt{sb\_line\_gray} & \texttt{165} & Prag linii albe grilă $6\times 19$ \\
+\texttt{inner\_mask\_ratio} & \texttt{0.70} & Tampon $\approx 10\text{ px}$/latură hex & \texttt{sb\_line\_min\_ratio} & \texttt{0.67} & Fracție minimă linie albă \\
+\texttt{occ\_v / occ\_s} & \texttt{140 / 75} & Prag non-alb (gol $0.507$) & \texttt{sb\_cell\_margin} & \texttt{0.20} & Tampon $\approx 9\text{--}10\text{ px}$ anti-3D \\
+\texttt{symbol\_bright\_pct} & \texttt{78.0} & Top 22\% $V \ge 110$ (centroid) & \texttt{sb\_l\_weight} & \texttt{0.0} & Cromă pură $(a^*, b^*)$ CIELAB \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Utilizarea instrumentelor de inteligență artificială și concluzii}
+% ------------------------------------------------------------------------------
+
+\setlength{\fboxsep}{6pt}
+\noindent\fcolorbox{aiBorder}{aiBg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+\footnotesize
+\textbf{Declarație privind utilizarea AI (cerință obligatorie):} În realizarea temei a fost utilizat asistentul de programare \textbf{Antigravity} (Google DeepMind, modelele \textit{Claude Opus} și \textit{Gemini}) într-un flux iterativ: instrumentele AI au asistat la structurarea modulară a codului Python/OpenCV în stilul laboratoarelor, scrierea scripturilor de diagnostic vizual și ablație (\texttt{dev\_tools/}) și formatarea \LaTeX\ a documentației pe baza notițelor proprii. \textbf{Contribuția studentului} a vizat arhitectura pe etape (calibrare unică, clasificarea dublă-poartă A+T, matricea axială), calibrarea interactivă HSV cu \textit{trackbar} (reglarea $\text{LS} = 67$ pe Albastru), validarea vizuală a fiecărui pas, precum și parcurgerea, înțelegerea și asumarea integrală a codului și a tuturor constantelor pentru prezentarea orală.
+\end{minipage}%
+}
+
+\vspace{3pt}
+\textbf{Concluzii.} Sistemul propus demonstrează că metodele clasice de vedere artificială, proiectate cu accent pe calibrare automată, invarianță la iluminare ($B - R$ și croma pură CIELAB) și combinare complementară a trăsăturilor (HSV + șabloane), ating \textbf{100\% acuratețe} cu marje generoase pe toate sub-sarcinile jocului \textit{Ingenious}, fără rețele neuronale și cu dependențe minime (\texttt{opencv-python}, \texttt{numpy}).
+
+% ------------------------------------------------------------------------------
+% BIBLIOGRAFIE
+% ------------------------------------------------------------------------------
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{redblob}
+Amit Patel, \textit{Hexagonal Grids --- Coordinate Systems, Axial Coordinates and Grid Algorithms}, Red Blob Games: \url{https://www.redblobgames.com/grids/hexagons/}.
+\bibitem{opencv}
+OpenCV Documentation --- \textit{Geometric Transformations, Contours, Moments, \texttt{fitLine}, \texttt{matchTemplate}, Color Conversions}: \url{https://docs.opencv.org/}.
+\bibitem{cava}
+A. Diaconu, B. Alexe, R. Ionescu, \textit{Concepte și Aplicații în Vederea Artificială --- Tema 1 (Ingenious)} și Laboratoarele 6--7, FMI, Universitatea din București, 2026.
+\end{thebibliography}
+
+\end{document}

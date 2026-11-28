@@ -22,16 +22,14 @@ def extract_scoreboard(image, params):
 
 
 def _find_grid_line_peaks(profile, min_ratio):
-    """Find center positions of contiguous white grid-line bands in a 1D brightness profile."""
     indices = np.where(profile > min_ratio)[0]
     if len(indices) == 0:
         return []
-    groups = np.split(indices, np.where(np.diff(indices) > 4)[0] + 1)
+    groups = np.split(indices, np.where(np.diff(indices) > 4)[0] + 1) # the lines are multiple pixels wide, goup them
     return [float(g[np.argmax(profile[g])]) for g in groups if len(g) > 0]
 
 
 def detect_scoreboard_grid(empty_sb_warped, params):
-    """Auto-detect the 7 vertical and 20 horizontal white grid lines on tabla_scor_1.jpg."""
     gray = cv.cvtColor(empty_sb_warped, cv.COLOR_BGR2GRAY)
     h, _ = gray.shape
 
@@ -43,12 +41,13 @@ def detect_scoreboard_grid(empty_sb_warped, params):
     x0, x1 = int(x_lines[0]) + 5, int(x_lines[-1]) - 5
     row_profile = np.mean(gray[:, x0:x1] > params.sb_line_gray_thresh, axis=1)
     y_all = _find_grid_line_peaks(row_profile, params.sb_line_min_ratio)
-    y_lines = [y for y in y_all if 15.0 < y < (h - 50.0)]
+    y_lines = [y for y in y_all if 15.0 < y < (h - 50.0)] # ca sa evitam posibile artefacte pe marginea tablei
     if len(y_lines) != 20:
         raise RuntimeError(f'Expected 20 horizontal scoreboard lines, found {len(y_lines)}: {y_lines}')
 
     # Row 0 (top) = score 18; row 18 (bottom) = score 0
     cell_boxes = {}
+    # extract each square and points associated, shrinking the square to avoid lines
     m = params.sb_cell_margin
     for col_idx in range(6):
         cx1, cx2 = x_lines[col_idx], x_lines[col_idx + 1]
@@ -79,15 +78,9 @@ def detect_scoreboard_grid(empty_sb_warped, params):
 
 
 def read_scoreboard_vector(sb_warped, sb_grid, params):
-    """Read the 6-color cumulative score vector (R, G, O, B, Y, P) from a warped scoreboard.
-
-    Subtracting the empty reference Lab mean per cell (then subtracting each column's median)
-    and measuring pure CIELAB chroma distance (a*, b*) makes cube detection immune to vertical
-    glare gradients, per-image white-balance shifts, and dark cast shadows directly below cubes.
-    """
     lab = cv.cvtColor(sb_warped, cv.COLOR_BGR2LAB).astype(np.float32)
     ref_means = sb_grid['ref_means']
-    l_w = params.sb_l_weight
+    l_w = params.sb_l_weight # l = 0, we ignore brightness
 
     scores = []
     col_margins = []
@@ -99,11 +92,16 @@ def read_scoreboard_vector(sb_warped, sb_grid, params):
         for score_val in range(19):
             y1, y2, x1, x2 = sb_grid['cell_boxes'][(col_idx, score_val)]
             means[score_val] = lab[y1:y2, x1:x2].reshape(-1, 3).mean(axis=0)
-
-        delta = means - ref_means[col_idx]
-        delta = delta - np.median(delta, axis=0)
-        dl, da, db = delta[:, 0], delta[:, 1], delta[:, 2]
+            # transform matrix of pixels into list of triplets in LAB color
+            # for each pixel then makes mean of each channel
+        delta = means - ref_means[col_idx] # find delta of chroma
+        delta = delta - np.median(delta, axis=0) # remove median of delta to normalize
+        dl, da, db = delta[:, 0], delta[:, 1], delta[:, 2] # separate each channel
+        # calculate distance/difference between baseline empty square with square with score cube in it using chroma, ignoring brightness L
         dists = np.sqrt(da * da + db * db + l_w * (dl * dl))
+
+        # This makes cube detection immune to vertical glare gradients, per-image 
+        # white-balance shifts, and dark cast shadows directly below cubes.
 
         order = np.argsort(dists)[::-1]
         best_val = int(order[0])
@@ -126,7 +124,6 @@ def read_scoreboard_vector(sb_warped, sb_grid, params):
 
 
 def index_scoreboard_pool(score_dir, sb_grid, params, keep_warped=False):
-    """Scan all scoreboard images in score_dir once and map score_vector -> [filenames]."""
     files = sorted(f for f in os.listdir(score_dir) if f.lower().endswith('.jpg'))
     vector_to_files = {}
     file_records = []
