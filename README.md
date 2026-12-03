@@ -9,6 +9,12 @@
 ![NumPy](https://img.shields.io/badge/NumPy-Scientific-013243?logo=numpy&logoColor=white)
 ![ML Free](https://img.shields.io/badge/Approach-Pure%20Classical%20CV-2ea44f)
 
+<br><br>
+
+<img src="assets/ingenious_hero.jpg" alt="Ingenious board game in play" width="680"/>
+
+<sub><i>The Ingenious board game — hexagonal tiles across six distinct colors and symbols. Photo: <a href="https://commons.wikimedia.org/wiki/File:Mensa_Connections.JPG">Wikimedia Commons</a> (Public Domain).</i></sub>
+
 </div>
 
 ---
